@@ -54,11 +54,17 @@ class SqfliteTrackerRepository implements TrackerRepository {
 
   @override
   Future<Tracker> save(Tracker tracker) async {
-    final row = _row(tracker, tracker.sortOrder);
     if (tracker.id == null) {
-      final id = await _db.insert('trackers', row);
-      return tracker.copyWith(id: id);
+      // Un tracker nuevo entra al final de su lista.
+      final next = (Sqflite.firstIntValue(
+            await _db.rawQuery('SELECT MAX(sort_order) FROM trackers'),
+          ) ??
+              -1) +
+          1;
+      final id = await _db.insert('trackers', _row(tracker, next));
+      return tracker.copyWith(id: id, sortOrder: next);
     }
+    final row = _row(tracker, tracker.sortOrder);
     await _db.update('trackers', row, where: 'id = ?', whereArgs: [tracker.id]);
     return tracker;
   }
@@ -152,7 +158,8 @@ class InMemoryTrackerRepository implements TrackerRepository {
   @override
   Future<Tracker> save(Tracker tracker) async {
     if (tracker.id == null) {
-      final saved = tracker.copyWith(id: _nextId++);
+      // Un tracker nuevo entra al final de su lista.
+      final saved = tracker.copyWith(id: _nextId++, sortOrder: _items.length);
       _items.add(saved);
       return saved;
     }

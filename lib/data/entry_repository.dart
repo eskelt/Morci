@@ -58,14 +58,14 @@ class SqfliteEntryRepository implements EntryRepository {
 
   @override
   Future<List<MorciEntry>> forDay(DateTime day) =>
-      _query('date = ?', [dayKey(day)], orderBy: 'logged_at DESC');
+      _query('date = ?', [dayKey(day)], orderBy: 'logged_at DESC, id DESC');
 
   @override
   Future<List<MorciEntry>> inRange(DateTime from, DateTime to) =>
       _query(
         'date >= ? AND date <= ?',
         [dayKey(from), dayKey(to)],
-        orderBy: 'date ASC, logged_at ASC',
+        orderBy: 'date ASC, logged_at ASC, id ASC',
       );
 
   @override
@@ -164,7 +164,7 @@ class InMemoryEntryRepository implements EntryRepository {
   Future<List<MorciEntry>> forDay(DateTime day) async {
     final key = dayKey(day);
     final list = _items.where((e) => dayKey(e.date) == key).toList()
-      ..sort((a, b) => b.loggedAt.compareTo(a.loggedAt));
+      ..sort(_byLoggedAtDesc);
     return List<MorciEntry>.from(list);
   }
 
@@ -175,10 +175,24 @@ class InMemoryEntryRepository implements EntryRepository {
       final k = dayKey(e.date);
       return k.compareTo(lo) >= 0 && k.compareTo(hi) <= 0;
     }).toList()
-      ..sort((a, b) => a.loggedAt.compareTo(b.loggedAt));
+      ..sort(_byDateThenLoggedAt);
     return List<MorciEntry>.from(list);
   }
 
   @override
   Future<int> count() async => _items.length;
+}
+
+/// La más reciente primero; el empate se resuelve por id (la creada después).
+int _byLoggedAtDesc(MorciEntry a, MorciEntry b) {
+  final c = b.loggedAt.compareTo(a.loggedAt);
+  return c != 0 ? c : (b.id ?? 0).compareTo(a.id ?? 0);
+}
+
+/// Fecha ascendente, luego hora, luego id.
+int _byDateThenLoggedAt(MorciEntry a, MorciEntry b) {
+  final c = dayKey(a.date).compareTo(dayKey(b.date));
+  if (c != 0) return c;
+  final d = a.loggedAt.compareTo(b.loggedAt);
+  return d != 0 ? d : (a.id ?? 0).compareTo(b.id ?? 0);
 }

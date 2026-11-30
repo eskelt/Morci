@@ -37,6 +37,30 @@ class MorciEntry {
   /// Hay algo que guardar: un mood o al menos un tracker registrado.
   bool get hasContent => mood != null || logs.isNotEmpty;
 
+  /// Dos entradas son la misma cuando tienen los mismos datos, incluidos
+  /// los trackers en el mismo orden.
+  @override
+  bool operator ==(Object other) =>
+      other is MorciEntry &&
+      other.id == id &&
+      other.date == date &&
+      other.loggedAt == loggedAt &&
+      other.mood == mood &&
+      other.note == note &&
+      _sameLogs(other.logs, logs);
+
+  @override
+  int get hashCode =>
+      Object.hash(id, date, loggedAt, mood, note, Object.hashAll(logs));
+
+  static bool _sameLogs(List<TrackerLog> a, List<TrackerLog> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
   MorciEntry copyWith({
     int? id,
     DateTime? date,
