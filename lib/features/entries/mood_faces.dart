@@ -18,8 +18,8 @@ MoodFaceParts moodFaceParts(int level, Size size) {
   final head = Path()
     ..addOval(Rect.fromLTWH(cx - r, cy - r, 2 * r, 2 * r));
 
-  // Ojos por encima del centro.
-  final eyeY = cy - r * 0.22;
+  // Ojos por encima del centro, con sitio libre para la boca debajo.
+  final eyeY = cy - r * 0.35;
   final eyeDX = r * 0.42;
   final eyes = Path();
   if (level == 5) {
