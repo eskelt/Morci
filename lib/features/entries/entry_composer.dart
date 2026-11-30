@@ -1,0 +1,212 @@
+import 'package:flutter/material.dart';
+
+import '../../data/models/entry.dart';
+import '../../data/models/tracker.dart';
+import '../../data/entry_repository.dart';
+import '../../data/tracker_repository.dart';
+
+/// Qué pasó al intentar guardar.
+enum ComposeResult { saved, futureDate, nothingToSave }
+
+/// El borrador de la entrada de hoy: cara, trackers, nota, fecha y hora.
+/// Guardar es dos toques: elegir la cara y `save()`.
+class EntryComposer extends ChangeNotifier {
+  EntryComposer._(this.entries, this.trackers, this._clock, DateTime now)
+      : _date = startOfDay(now),
+        _time = TimeOfDay(hour: now.hour, minute: now.minute);
+
+  /// [clock] permite fijar el "ahora" en los tests; en la app es el reloj.
+  factory EntryComposer({
+    required EntryRepository entries,
+    required TrackerRepository trackers,
+    DateTime Function()? clock,
+  }) {
+    final c = clock ?? DateTime.now;
+    return EntryComposer._(entries, trackers, c, c());
+  }
+
+  final EntryRepository entries;
+  final TrackerRepository trackers;
+  final DateTime Function() _clock;
+
+  DateTime _date;
+  TimeOfDay _time;
+  int? _mood;
+  String _note = '';
+  String? _lastError;
+  final Map<int, double> _logs = <int, double>{};
+  List<Tracker> _trackers = <Tracker>[];
+  List<MorciEntry> _today = <MorciEntry>[];
+
+  DateTime get date => _date;
+  TimeOfDay get time => _time;
+  int? get mood => _mood;
+  String get note => _note;
+  String? get lastError => _lastError;
+  /// Trackers activos, en su orden.
+  List<Tracker> get activeTrackers => List<Tracker>.from(_trackers);
+  List<MorciEntry> get todayEntries => List<MorciEntry>.from(_today);
+  Map<int, double> get draftLogs => Map<int, double>.from(_logs);
+
+  bool get canSave => _mood != null || _logs.isNotEmpty;
+
+  /// Grupos, en el orden en que aparecen los trackers.
+  List<String> groups() {
+    final seen = <String>[];
+    for (final tracker in _trackers) {
+      if (!seen.contains(tracker.group)) seen.add(tracker.group);
+    }
+    return List<String>.from(seen);
+  }
+
+  List<Tracker> trackersIn(String group) =>
+      _trackers.where((t) => t.group == group).toList();
+
+  /// Fecha y hora del borrador, juntas.
+  DateTime get draftDateTime => DateTime(
+        _date.year,
+        _date.month,
+        _date.day,
+        _time.hour,
+        _time.minute,
+      );
+
+  /// Se carga la lista de trackers y lo registrado hoy.
+  Future<void> load() async {
+    await trackers.ensureSeeded();
+    _trackers = await trackers.active();
+    _today = await entries.forDay(startOfDay(_clock()));
+    notifyListeners();
+  }
+
+  void selectMood(int level) {
+    _mood = level;
+    _lastError = null;
+    notifyListeners();
+  }
+
+  /// `null` significa "no registrado", estado distinto de "no" y de cero.
+  void setTrackerValue(int trackerId, double? value) {
+    if (value == null) {
+      _logs.remove(trackerId);
+    } else {
+      final tracker = _trackerOf(trackerId);
+      if (tracker == null) return;
+      _logs[trackerId] = normalizeTrackerValue(tracker, value);
+    }
+    _lastError = null;
+    notifyListeners();
+  }
+
+  /// yes/no: no registrado → sí → no → no registrado.
+  void cycleYesNo(Tracker tracker) {
+    final id = tracker.id ?? 0;
+    final current = _logs[id];
+    if (current == null) {
+      _logs[id] = 1;
+    } else if (current >= 0.5) {
+      _logs[id] = 0;
+    } else {
+      // Tercer toque: vuelve a "no registrado", que no es lo mismo que "no".
+      _logs.remove(id);
+    }
+    notifyListeners();
+  }
+
+  void bumpCounter(int trackerId, int delta) {
+    final tracker = _trackerOf(trackerId);
+    if (tracker == null) return;
+    final current = _logs[trackerId] ?? 0;
+    final next = normalizeTrackerValue(tracker, current + delta);
+    if (next == 0) {
+      // 0 vasos registrados es distinto de "no registrado": se queda 0.
+      _logs[trackerId] = 0;
+    } else {
+      _logs[trackerId] = next;
+    }
+    notifyListeners();
+  }
+
+  void bumpDuration(int trackerId, double delta) {
+    final tracker = _trackerOf(trackerId);
+    if (tracker == null) return;
+    final current = _logs[trackerId] ?? 0;
+    _logs[trackerId] = normalizeTrackerValue(tracker, current + delta);
+    notifyListeners();
+  }
+
+  void setNote(String note) {
+    _note = note;
+    notifyListeners();
+  }
+
+  /// Cambia la fecha; los días futuros se rechazan.
+  bool setDate(DateTime date) {
+    final day = startOfDay(date);
+    if (DateTime(day.year, day.month, day.day, _time.hour, _time.minute)
+        .isAfter(_clock())) {
+      _lastError = 'No se puede registrar un día futuro.';
+      notifyListeners();
+      return false;
+    }
+    _date = day;
+    _lastError = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Cambia la hora; si la fecha y hora caen en el futuro, se rechaza.
+  bool setTime(TimeOfDay time) {
+    final candidate = DateTime(
+        _date.year, _date.month, _date.day, time.hour, time.minute);
+    if (candidate.isAfter(_clock())) {
+      _lastError = 'No se puede registrar un día futuro.';
+      notifyListeners();
+      return false;
+    }
+    _time = time;
+    _lastError = null;
+    notifyListeners();
+    return true;
+  }
+
+  /// Guarda el borrador: mood, trackers y nota, con la fecha y hora elegidas.
+  Future<ComposeResult> save() async {
+    if (!canSave) {
+      _lastError = 'Toca una cara o un tracker primero.';
+      notifyListeners();
+      return ComposeResult.nothingToSave;
+    }
+    if (draftDateTime.isAfter(_clock())) {
+      _lastError = 'No se puede registrar un día futuro.';
+      notifyListeners();
+      return ComposeResult.futureDate;
+    }
+    final saved = await entries.save(MorciEntry(
+      date: _date,
+      loggedAt: draftDateTime,
+      mood: _mood,
+      note: _note.trim().isEmpty ? null : _note.trim(),
+      logs: [
+        for (final entry in _logs.entries)
+          TrackerLog(trackerId: entry.key, value: entry.value),
+      ],
+    ));
+    _mood = null;
+    _note = '';
+    _logs.clear();
+    _lastError = null;
+    _today = await entries.forDay(startOfDay(saved.loggedAt));
+    notifyListeners();
+    return ComposeResult.saved;
+  }
+
+  Future<void> deleteEntry(int id) async {
+    await entries.delete(id);
+    _today = await entries.forDay(startOfDay(_clock()));
+    notifyListeners();
+  }
+
+  Tracker? _trackerOf(int id) =>
+      _trackers.where((t) => t.id == id).firstOrNull;
+}

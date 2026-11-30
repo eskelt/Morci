@@ -1,0 +1,523 @@
+import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
+
+import '../../data/models/entry.dart';
+import '../../data/models/mood.dart';
+import '../../data/models/tracker.dart';
+import '../../theme/motion.dart';
+import '../../theme/palette.dart';
+import '../../theme/toast.dart';
+import 'entry_composer.dart';
+import 'mood_faces.dart';
+import 'spanish_date.dart';
+
+/// Pantalla de registro: cara, trackers y nota, con fecha y hora editables.
+/// Guardar es dos toques: elegir la cara y tocar «Guardar».
+class EntryScreen extends StatefulWidget {
+  const EntryScreen({super.key});
+
+  @override
+  State<EntryScreen> createState() => _EntryScreenState();
+}
+
+class _EntryScreenState extends State<EntryScreen> {
+  @override
+  void initState() {
+    super.initState();
+    // Trackers sembrados y lo registrado hoy, al abrir la pantalla.
+    context.read<EntryComposer>().load();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final composer = context.watch<EntryComposer>();
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final isToday = composer.date == startOfDay(DateTime.now());
+    final dateLabel = isToday
+        ? 'Hoy, ${spanishDate(composer.date)}'
+        : spanishDate(composer.date);
+
+    return Scaffold(
+      body: ListView(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        children: [
+          _DateBar(
+            dateLabel: dateLabel,
+            timeLabel: spanishTime(composer.draftDateTime),
+            onTapDate: () => _pickDate(context, composer),
+            onTapTime: () => _pickTime(context, composer),
+          ),
+          const SizedBox(height: 20),
+          Text(
+            '¿Cómo estás hoy?',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 12),
+          FaceRow(composer: composer),
+          const SizedBox(height: 8),
+          Text(
+            'Guarda con dos toques: toca la cara y luego «Guardar».',
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: MorciPalette.muted(scheme),
+            ),
+          ),
+          const SizedBox(height: 22),
+          Text(
+            'Trackers',
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 8),
+          for (final group in composer.groups())
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  group,
+                  style: theme.textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: MorciPalette.muted(scheme),
+                  ),
+                ),
+                const SizedBox(height: 4),
+                for (final tracker in composer.trackersIn(group))
+                  TrackerRow(tracker: tracker, composer: composer),
+                const SizedBox(height: 10),
+              ],
+            ),
+          const SizedBox(height: 6),
+          TextField(
+            key: const ValueKey('note-field'),
+            maxLines: 3,
+            onChanged: composer.setNote,
+            decoration: const InputDecoration(
+              labelText: 'Nota (opcional)',
+              hintText: '¿Qué pasó hoy?',
+            ),
+          ),
+          const SizedBox(height: 18),
+          FilledButton(
+            key: const ValueKey('save-button'),
+            onPressed: () => _save(context, composer),
+            child: const Text('Guardar'),
+          ),
+          const SizedBox(height: 24),
+          TodayList(composer: composer),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _save(BuildContext context, EntryComposer composer) async {
+    final result = await composer.save();
+    if (!context.mounted) return;
+    showMorciToast(
+      context,
+      switch (result) {
+        ComposeResult.saved => 'Guardado ✓',
+        ComposeResult.futureDate => composer.lastError ?? 'Día futuro.',
+        ComposeResult.nothingToSave => composer.lastError ?? 'Nada que guardar.',
+      },
+    );
+  }
+
+  Future<void> _pickDate(BuildContext context, EntryComposer composer) async {
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: composer.date,
+      firstDate: DateTime(2024),
+      lastDate: DateTime.now(),
+    );
+    if (picked != null) composer.setDate(picked);
+  }
+
+  Future<void> _pickTime(BuildContext context, EntryComposer composer) async {
+    final picked = await showTimePicker(
+      context: context,
+      initialTime: composer.time,
+    );
+    if (picked != null) composer.setTime(picked);
+  }
+}
+
+class _DateBar extends StatelessWidget {
+  const _DateBar({
+    required this.dateLabel,
+    required this.timeLabel,
+    required this.onTapDate,
+    required this.onTapTime,
+  });
+
+  final String dateLabel;
+  final String timeLabel;
+  final VoidCallback onTapDate;
+  final VoidCallback onTapTime;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      decoration: BoxDecoration(
+        color: MorciPalette.card(scheme),
+        borderRadius: BorderRadius.circular(MorciRadii.medium),
+        border: Border.all(color: MorciPalette.border(scheme)),
+      ),
+      child: Row(
+        children: [
+          Expanded(
+            child: InkWell(
+              key: const ValueKey('date-button'),
+              onTap: onTapDate,
+              borderRadius: BorderRadius.circular(12),
+              child: Text(
+                dateLabel,
+                style: theme.textTheme.titleSmall
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+          ),
+          InkWell(
+            key: const ValueKey('time-button'),
+            onTap: onTapTime,
+            borderRadius: BorderRadius.circular(12),
+            child: Text(
+              timeLabel,
+              style: theme.textTheme.titleSmall?.copyWith(
+                fontWeight: FontWeight.w600,
+                color: scheme.primary,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Las cinco caras; la primera toque selecciona, el segundo es «Guardar».
+class FaceRow extends StatelessWidget {
+  const FaceRow({super.key, required this.composer});
+
+  final EntryComposer composer;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        for (final level in Mood.levels)
+          MoodFace(
+            key: ValueKey('face-$level'),
+            level: level,
+            selected: composer.mood == level,
+            onTap: () => composer.selectMood(level),
+          ),
+      ],
+    );
+  }
+}
+
+/// Una fila por tracker: su control rápido según el tipo.
+class TrackerRow extends StatelessWidget {
+  const TrackerRow({
+    super.key,
+    required this.tracker,
+    required this.composer,
+  });
+
+  final Tracker tracker;
+  final EntryComposer composer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final id = tracker.id ?? 0;
+    final value = composer.draftLogs[id];
+    final color = Color(tracker.color);
+
+    return Semantics(
+      value: value == null
+          ? 'no registrado'
+          : trackerValueLabel(tracker, value),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: MorciPalette.card(scheme).withValues(alpha: 0.6),
+          borderRadius: BorderRadius.circular(MorciRadii.medium),
+          border: Border.all(
+            color: value == null
+                ? MorciPalette.border(scheme)
+                : color.withValues(alpha: 0.6),
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 30,
+              height: 30,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: value == null ? 0.12 : 0.3),
+                shape: BoxShape.circle,
+              ),
+              child: Text(tracker.emoji),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tracker.name,
+                style: theme.textTheme.bodyMedium
+                    ?.copyWith(fontWeight: FontWeight.w600),
+              ),
+            ),
+            Text(
+              value == null
+                  ? 'No registrado'
+                  : trackerValueLabel(tracker, value),
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: value == null
+                    ? MorciPalette.muted(scheme).withValues(alpha: 0.8)
+                    : MorciPalette.ink(scheme),
+              ),
+            ),
+            const SizedBox(width: 8),
+            _control(id, value),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _control(int id, double? value) {
+    final color = Color(tracker.color);
+    switch (tracker.type) {
+      case TrackerType.yesNo:
+        return _Pill(
+          key: ValueKey('log-$id'),
+          label: value == null ? 'Sí' : (value >= 0.5 ? 'Sí ✓' : 'No'),
+          filled: value != null,
+          color: color,
+          onPressed: () => composer.cycleYesNo(tracker),
+        );
+      case TrackerType.counter:
+        return Row(
+          children: [
+            _Pill(
+              key: ValueKey('dec-$id'),
+              label: '–',
+              filled: false,
+              color: color,
+              onPressed: () => composer.bumpCounter(id, -1),
+            ),
+            const SizedBox(width: 4),
+            _Pill(
+              key: ValueKey('inc-$id'),
+              label: '+',
+              filled: value != null,
+              color: color,
+              onPressed: () => composer.bumpCounter(id, 1),
+            ),
+          ],
+        );
+      case TrackerType.scale:
+        return Row(
+          children: [
+            for (var i = 1; i <= 5; i++)
+              Padding(
+                padding: const EdgeInsets.only(left: 3),
+                child: _Dot(
+                  key: ValueKey('scale-$id-$i'),
+                  selected: value == i.toDouble(),
+                  color: color,
+                  onTap: () => composer.setTrackerValue(id, i.toDouble()),
+                ),
+              ),
+          ],
+        );
+      case TrackerType.duration:
+        return Row(
+          children: [
+            _Pill(
+              key: ValueKey('dec-$id'),
+              label: '½',
+              filled: false,
+              color: color,
+              onPressed: () => composer.bumpDuration(id, -0.5),
+            ),
+            const SizedBox(width: 4),
+            _Pill(
+              key: ValueKey('inc-$id'),
+              label: '+½',
+              filled: value != null,
+              color: color,
+              onPressed: () => composer.bumpDuration(id, 0.5),
+            ),
+            const SizedBox(width: 4),
+            _Pill(
+              key: ValueKey('inc1-$id'),
+              label: '+1',
+              onPressed: () => composer.bumpDuration(id, 1),
+              filled: value != null,
+              color: color,
+            ),
+          ],
+        );
+    }
+  }
+}
+
+class _Pill extends StatelessWidget {
+  const _Pill({
+    super.key,
+    required this.label,
+    required this.filled,
+    required this.color,
+    required this.onPressed,
+  });
+
+  final String label;
+  final bool filled;
+  final Color color;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      onPressed: onPressed,
+      style: IconButton.styleFrom(
+        minimumSize: const Size(34, 34),
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+        backgroundColor:
+            filled ? color.withValues(alpha: 0.25) : Colors.transparent,
+        foregroundColor: MorciPalette.ink(Theme.of(context).colorScheme),
+      ),
+      // Etiqueta de texto: se lee igual en pantalla y en los tests.
+      icon: Text(label, style: const TextStyle(fontSize: 13)),
+    );
+  }
+}
+
+class _Dot extends StatelessWidget {
+  const _Dot({
+    super.key,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onTap,
+      child: AnimatedContainer(
+        duration: MorciMotion.reduceMotion ? Duration.zero : MorciMotion.quick,
+        curve: MorciMotion.curve,
+        width: 14,
+        height: 14,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: selected ? color : Colors.transparent,
+          border: Border.all(color: color, width: 1.4),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lo registrado hoy, con la hora y la nota.
+class TodayList extends StatelessWidget {
+  const TodayList({super.key, required this.composer});
+
+  final EntryComposer composer;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final scheme = theme.colorScheme;
+    final entries = composer.todayEntries;
+    if (entries.isEmpty) {
+      return Text(
+        'Todavía no hay nada registrado hoy.',
+        style: theme.textTheme.bodyMedium?.copyWith(
+          color: MorciPalette.muted(scheme),
+        ),
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Hoy: ${entries.length} '
+          '${entries.length == 1 ? 'entrada' : 'entradas'}',
+          style: theme.textTheme.titleMedium
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
+        const SizedBox(height: 8),
+        for (final entry in entries)
+          Card(
+            color: MorciPalette.card(scheme),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(MorciRadii.medium),
+              side: BorderSide(color: MorciPalette.border(scheme)),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(14, 10, 6, 10),
+              child: Row(
+                children: [
+                  if (entry.hasMood)
+                    MoodFace(
+                      level: entry.mood!,
+                      size: 40,
+                      strokeWidth: 2.4,
+                      selected: true,
+                    )
+                  else
+                    const Text('·'),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          spanishTime(entry.loggedAt),
+                          style: theme.textTheme.bodyLarge
+                              ?.copyWith(fontWeight: FontWeight.w700),
+                        ),
+                        if (entry.note != null && entry.note!.isNotEmpty)
+                          Text(entry.note!, style: theme.textTheme.bodySmall),
+                        Text(
+                          entry.logs.isEmpty
+                              ? 'sin trackers'
+                              : '${entry.logs.length} '
+                                  '${entry.logs.length == 1 ? 'tracker' : 'trackers'}',
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: MorciPalette.muted(scheme),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  IconButton(
+                    key: ValueKey('delete-${entry.id}'),
+                    icon: const Icon(Icons.close),
+                    iconSize: 18,
+                    onPressed: () => composer.deleteEntry(entry.id!),
+                  ),
+                ],
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+}
