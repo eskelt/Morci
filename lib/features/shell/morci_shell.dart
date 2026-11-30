@@ -1,11 +1,12 @@
 import 'package:flutter/material.dart';
 
 import '../../theme/motion.dart';
+import '../entries/entry_screen.dart';
 import '../settings/settings_screen.dart';
 
 /// Navegación del spec: Hoy, Calendario, Stats, Ajustes.
-/// Hoy, Calendario y Stats se llenan en las fases 1-4; por ahora muestran
-/// el hueco reservado, en español.
+/// Hoy ya registra; Calendario y Stats se llenan en las fases 2-4 y por
+/// ahora muestran el hueco reservado, en español.
 class MorciShell extends StatefulWidget {
   const MorciShell({super.key});
 
@@ -17,10 +18,7 @@ class _MorciShellState extends State<MorciShell> {
   int _index = 0;
 
   static const List<Widget> _pages = <Widget>[
-    _PlaceholderPage(
-      emoji: '🌤️',
-      body: 'Aquí se registrará el mood del día en dos toques: cara, guardar.',
-    ),
+    EntryScreen(),
     _PlaceholderPage(
       emoji: '🗓️',
       body: 'Vista mensual con las celdas coloreadas por el mood medio del día, '

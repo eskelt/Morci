@@ -65,10 +65,91 @@ Rama: `feat/phase-0`. Nada se toca de `main` a mano: cada fase entra por PR.
 - Flutter avisa que el soporte x86 desaparece tras 3.27. No afecta: el target
   es ARM.
 
+## Fase 1 — modelo de datos, repository, migraciones, pantalla de entrada y las 5 caras · ✅ completada
+
+Rama: `feat/phase-1`.
+
+### Hecho
+- **Modelos** (`lib/data/models/`): `Mood` (1..5, etiquetas en español y los 5 colores
+  de la fase 0) y `TrackerType` (sí/no, contador, escala 1..5, duración en horas)
+  con `unit`, `normalizeTrackerValue` (recorta por tipo: 0/1, 0..9999, 1..5,
+  0..24 en pasos de media hora), `trackerValueLabel` ('sí'/'no', '3 vasos',
+  '7.5 h') y `trackerTypeFromName`. `Tracker` (nombre, emoji, color, grupo
+  Salud/Casa/Ocio, `sortOrder`, `archived`) y `MorciEntry` (fecha, `loggedAt`
+  editable, mood opcional, nota opcional, `TrackerLog` por tracker). La ausencia
+  de fila de registro es «No registrado», y no es lo mismo que `no` ni que 0.
+  `MorciEntry` tiene `==`/`hashCode` (los registros se comparan uno a uno) y
+  `copyWith`, que conserva el `id` cuando no se le da uno.
+- **Esquema** (`lib/data/database.dart`), versión 1: `trackers`, `entries`,
+  `entry_logs` (clave (entry_id, tracker_id), `ON DELETE CASCADE`), `meta` e
+  índices, con `PRAGMA foreign_keys = ON`. Versión 2: `entries.updated_at` con
+  `ALTER TABLE` y relleno del pasado; ninguna migración borra datos. Una base
+  nueva se construye con la versión 1 y se le aplican las migraciones en el mismo
+  orden que en `onUpgrade`, así que crear y actualizar comparten código. Cada
+  migración tiene su test (`test/database_test.dart`): v1 → v2 (datos y `meta`
+  conservados) y base nueva en `latestVersion`.
+- **Repositorios** (`lib/data/entry_repository.dart`,
+  `lib/data/tracker_repository.dart`): una interfaz y dos implementaciones
+  (sqflite y en memoria) que pasan la misma suite de contratos
+  (`test/entry_repository_test.dart`, `test/tracker_repository_test.dart`):
+  guardar, actualizar, borrar (borrar una entrada se lleva sus registros; borrar
+  un tracker se lleva los suyos), `forDay`, `inRange`, `count`, `ensureSeeded`
+  (8 ejemplos: Caca 💩, Agua 💧 vasos, Sueño 😴 h, Energía ⚡, Caminar 🚶 h,
+  Leer 📚 h, Domino 🎲 partidas, Ordenar 🧺), archivar y reordenar. Orden
+  estable: `forDay` = `logged_at DESC, id DESC`; `inRange` =
+  `date ASC, logged_at ASC, id ASC`. Un tracker nuevo entra al final de su lista.
+- **Borrador** (`lib/features/entries/entry_composer.dart`): `EntryComposer`
+  (ChangeNotifier) guarda la fecha, la hora, la cara y los trackers de la entrada
+  que se está escribiendo. `setDate`/`setTime` rechazan lo futuro (`clock`
+  inyectable); `toggleMood`, `cycleYesNo` (no registrado → sí → no → no
+  registrado), `inc`/`dec`/`inc1` (contadores de 1 y de media hora), `scale`,
+  `setNote`, `save` (escribe y limpia el borrador) y `load` (lo registrado hoy).
+- **Las 5 caras** (`lib/features/entries/mood_faces.dart`):
+  `MoodFacePainter` dibuja con `CustomPainter` con un solo trazo y un solo
+  color: cabeza, ojos y boca. Nivel 1: ojos con párpado y boca caída; 2: casi
+  planos; 3: puntos y línea recta; 4: puntos y sonrisa; 5: ojos en «^» y sonrisa
+  ancha. `MoodFace` pone `Semantics(label: Mood.label(level))` (la cara se nombra
+  en español) y `GestureDetector` con la clave `face-N`.
+- **Pantalla de entrada** (`lib/features/entries/entry_screen.dart`), en la
+  pestaña Hoy del shell: `ListView` con la fecha y la hora editables
+  (`date-button`, `time-button`, `DatePickerDialog`/`TimePickerDialog`), el aviso
+  «Guarda con dos toques…», la fila de caras (`FaceRow` con `LayoutBuilder`:
+  tamaño = (ancho/5) recortado a 44..72 px, para que no desborde en 360 px), la
+  lista de hoy (`TodayList`, con hora, trackers y nota, y `delete-${entry.id}`
+  por fila), los trackers agrupados con su control (`log-$id`, `dec-$id`,
+  `inc-$id`, `inc1-$id`, `scale-$id-$i`), la nota (`note-field`) y «Guardar»
+  (`save-button`) fijo en `Scaffold.bottomNavigationBar`. Guardar son dos toques;
+  guardar con el borrador vacío avisa y no crea nada; un tracker solo se guarda
+  sin cara. `spanish_date.dart` da «25 de noviembre de 2026» y «10:00».
+- Los avisos usan `showMorciToast` (`lib/theme/toast.dart`) y `palette.dart`
+  centraliza los colores y las radios usados por la pantalla.
+
+### Tests (117, todos en verde)
+`database_test` (migraciones), `entry_repository_test` y
+`tracker_repository_test` (los mismos contratos en sqflite y en memoria),
+`entry_composer_test` (13: fecha/hora, día futuro, dos toques, trackers, nota),
+`mood_faces_test` (8: cada cara rasterizada se distingue en un solo color, y la
+fila entra en una pantalla estrecha sin desborde) y `entry_screen_test` (15 de
+widgets: caras, grupos y siembra, sí/no, contadores, escalas, duración, nota,
+borrar, día futuro rechazado, y «Guardar»). `flutter analyze` sin avisos;
+`flutter build apk --debug` OK.
+
+### Notas de la fase
+- La `ListView` es perezosa: lo que sale del área visible se descarta. El helper
+  `reveal` de `test/entry_screen_test.dart` vuelve arriba del todo y baja en
+  pasos de casi una pantalla, dejando lo buscado dentro del área visible;
+  `ensureVisible` lo ponía en el borde de arriba y descartaba las caras que la
+  prueba necesitaba ver después. Las pantallas se abren a 360x800 px
+  (`tester.view.physicalSize` + `addTearDown(tester.view.reset)`) para comprobar
+  el desborde real.
+- `showDatePicker` limita `lastDate` a `DateTime.now()` y el diálogo de hora no
+  deja horas futuras: el día futuro se prueba llamando a `setDate`/`setTime` con
+  el reloj fijo (`TestClock`: 25 de noviembre de 2026, 10:00).
+- Los diálogos de fecha y hora salen en inglés ('OK'/'Cancel') porque el SDK no
+  trae `flutter_localizations`. Se puede añadir en una fase si hace falta.
+
 ### Falta por fase
-- **Fase 1**: modelo de datos (`lib/data`), repository con sqflite
-  (`sqflite_common_ffi` en tests), migraciones versionadas con test, pantalla
-  de entrada y las 5 caras de mood con `CustomPainter`.
-- Fase 2: trackers · Fase 3: calendario, filtros, año en píxeles · Fase 4:
-  stats y metas · Fase 5: recordatorios y bloqueo · Fase 6: exportar/importar,
-  backup, fotos, notas de voz · Fase 7: pulido visual y escena de la cabecera.
+- **Fase 2**: pantalla de trackers (crear, editar, reordenar, archivar, borrar).
+- Fase 3: calendario, filtros, año en píxeles · Fase 4: stats y metas · Fase 5:
+  recordatorios y bloqueo · Fase 6: exportar/importar, backup, fotos, notas de
+  voz · Fase 7: pulido visual y escena de la cabecera.

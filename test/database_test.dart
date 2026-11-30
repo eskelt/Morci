@@ -1,0 +1,164 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:path/path.dart' as p;
+import 'package:sqflite/sqflite.dart';
+import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+
+import 'package:morci/data/database.dart';
+
+void main() {
+  sqfliteFfiInit();
+
+  late Directory dir;
+
+  setUp(() => dir = Directory.systemTemp.createTempSync('morci-db-test'));
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  Future<Database> openAt([int? version]) =>
+      MorciDatabase.open(p.join(dir.path, 'morci.db'),
+          factory: databaseFactoryFfi, version: version);
+
+  Future<List<String>> columnNames(Database db, String table) async =>
+      (await db.rawQuery('PRAGMA table_info($table)'))
+          .map((r) => r['name'] as String)
+          .toList();
+
+  test('la versión 1 crea trackers, entradas, registros y meta', () async {
+    final db = await openAt(1);
+    final tables = (await db.rawQuery(
+      "SELECT name FROM sqlite_master WHERE type='table' ORDER BY name",
+    )).map((r) => r['name'] as String).toList();
+
+    expect(tables, containsAll(['trackers', 'entries', 'entry_logs', 'meta']));
+    expect(
+      await columnNames(db, 'entries'),
+      containsAll(['id', 'date', 'logged_at', 'mood', 'note', 'created_at']),
+    );
+    expect(await columnNames(db, 'entries'), isNot(contains('updated_at')));
+    expect(
+      await columnNames(db, 'trackers'),
+      containsAll(['name', 'emoji', 'color', 'type', 'grp', 'unit', 'archived']),
+    );
+    await db.close();
+  });
+
+  test('las claves foráneas están activas y borran los registros en cascada',
+      () async {
+    final db = await openAt();
+    expect((await db.rawQuery('PRAGMA foreign_keys')).first['foreign_keys'], 1);
+
+    final trackerId = await db.insert('trackers', {
+      'name': 'Agua',
+      'emoji': '💧',
+      'color': 0x7B83B5,
+      'type': 'counter',
+      'grp': 'Salud',
+      'unit': 'vasos',
+      'sort_order': 0,
+      'archived': 0,
+      'created_at': '2026-12-30T09:00:00.000',
+    });
+    final entryId = await db.insert('entries', {
+      'date': '2026-12-30',
+      'logged_at': '2026-12-30T14:35:00.000',
+      'mood': 4,
+      'note': 'paseo largo',
+      'created_at': '2026-12-30T14:35:00.000',
+      'updated_at': '2026-12-30T14:35:00.000',
+    });
+    await db.insert('entry_logs', {
+      'entry_id': entryId,
+      'tracker_id': trackerId,
+      'value': 3.0,
+    });
+
+    // Borrar la entrada se lleva sus registros: no quedan filas huérfanas.
+    await db.delete('entries', where: 'id = ?', whereArgs: [entryId]);
+    expect(
+      Sqflite.firstIntValue(await db.rawQuery('SELECT COUNT(*) FROM entry_logs')),
+      0,
+    );
+    await db.close();
+  });
+
+  test('v1 -> v2 conserva entradas, registros y trackers y rellena updated_at',
+      () async {
+    final v1 = await openAt(1);
+    final trackerId = await v1.insert('trackers', {
+      'name': 'Agua',
+      'emoji': '💧',
+      'color': 0x7B83B5,
+      'type': 'counter',
+      'grp': 'Salud',
+      'unit': 'vasos',
+      'sort_order': 0,
+      'archived': 0,
+      'created_at': '2026-12-30T09:00:00.000',
+    });
+    final entryId = await v1.insert('entries', {
+      'date': '2026-12-30',
+      'logged_at': '2026-12-30T14:35:00.000',
+      'mood': 4,
+      'note': 'paseo largo',
+      'created_at': '2026-12-30T14:35:00.000',
+    });
+    await v1.insert('entry_logs', {
+      'entry_id': entryId,
+      'tracker_id': trackerId,
+      'value': 3.0,
+    });
+    await v1.close();
+
+    // Se abre la base antigua con la versión nueva: eso es la migración.
+    final v2 = await openAt(MorciDatabase.latestVersion);
+    expect(await v2.getVersion(), MorciDatabase.latestVersion);
+
+    final entries = await v2.query('entries');
+    expect(entries.length, 1);
+    final row = entries.first;
+    expect(row['date'], '2026-12-30');
+    expect(row['logged_at'], '2026-12-30T14:35:00.000');
+    expect(row['mood'], 4);
+    expect(row['note'], 'paseo largo');
+    expect(row['updated_at'], row['created_at']);
+
+    final logs = await v2.query('entry_logs');
+    expect(logs.length, 1);
+    expect(logs.first['value'], 3.0);
+    expect(logs.first['tracker_id'], trackerId);
+
+    final trackers = await v2.query('trackers');
+    expect(trackers.length, 1);
+    expect(trackers.first['name'], 'Agua');
+    await v2.close();
+  });
+
+  test('reabrir la misma versión no toca los datos', () async {
+    final db = await openAt();
+    await db.insert('entries', {
+      'date': '2026-12-29',
+      'logged_at': '2026-12-29T08:10:00.000',
+      'mood': 2,
+      'note': null,
+      'created_at': '2026-12-29T08:10:00.000',
+      'updated_at': '2026-12-29T08:10:00.000',
+    });
+    final before = await db.query('entries');
+    db.close();
+
+    final again = await openAt();
+    final after = await again.query('entries');
+    expect(after.length, before.length);
+    expect(after.first['mood'], 2);
+    expect(after.first['updated_at'], '2026-12-29T08:10:00.000');
+    await again.close();
+  });
+
+  test('la base nueva ya está en la última versión, con updated_at', () async {
+    final db = await openAt();
+    expect(await columnNames(db, 'entries'), contains('updated_at'));
+    expect(await db.getVersion(), MorciDatabase.latestVersion);
+    await db.close();
+  });
+}

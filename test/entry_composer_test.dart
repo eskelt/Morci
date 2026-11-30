@@ -1,0 +1,236 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:morci/data/entry_repository.dart';
+import 'package:morci/data/models/entry.dart';
+import 'package:morci/data/models/tracker.dart';
+import 'package:morci/data/tracker_repository.dart';
+import 'package:morci/features/entries/entry_composer.dart';
+
+/// El "ahora" fijo del borrador: los días futuros se prueban de verdad.
+final DateTime _now = DateTime(2026, 12, 30, 14, 35);
+
+void main() {
+  late InMemoryEntryRepository entries;
+  late InMemoryTrackerRepository trackers;
+  late EntryComposer composer;
+
+  Tracker byName(String name) =>
+      composer.activeTrackers.firstWhere((t) => t.name == name);
+
+  setUp(() async {
+    entries = InMemoryEntryRepository();
+    trackers = InMemoryTrackerRepository();
+    composer = EntryComposer(
+      entries: entries,
+      trackers: trackers,
+      clock: () => _now,
+    );
+    await composer.load();
+  });
+
+  test('load siembra los ejemplos y los carga en su orden', () async {
+    final active = composer.activeTrackers;
+    expect(active.length, 8);
+    expect(active.first.name, 'Caca');
+    expect(composer.groups(), ['Salud', 'Ocio', 'Casa']);
+    expect(composer.trackersIn('Salud').map((t) => t.name),
+        ['Caca', 'Agua', 'Sueño', 'Energía']);
+    expect(active.map((t) => t.type).toSet(), TrackerType.values.toSet());
+  });
+
+  test('la cara y el toque de guardar: dos toques, una entrada', () async {
+    expect(composer.canSave, isFalse);
+    expect(await composer.save(), ComposeResult.nothingToSave);
+    expect(await entries.count(), 0);
+
+    composer.selectMood(4);
+    expect(composer.mood, 4);
+    expect(composer.canSave, isTrue);
+
+    expect(await composer.save(), ComposeResult.saved);
+    final day = await entries.forDay(DateTime(2026, 12, 30));
+    expect(day.length, 1);
+    expect(day.first.mood, 4);
+    // La hora se guarda automáticamente con la del momento.
+    expect(day.first.loggedAt, DateTime(2026, 12, 30, 14, 35));
+
+    // El borrador se limpia tras guardar: el segundo toque no repite la cara.
+    expect(composer.mood, isNull);
+    expect(composer.draftLogs, isEmpty);
+    expect(composer.todayEntries.length, 1);
+  });
+
+  test('un tracker sin mood se guarda solo', () async {
+    composer.setTrackerValue(byName('Agua').id!, 2);
+    expect(composer.mood, isNull);
+
+    expect(await composer.save(), ComposeResult.saved);
+    final saved = (await entries.forDay(DateTime(2026, 12, 30))).first;
+    expect(saved.mood, isNull);
+    expect(saved.logs.length, 1);
+    expect(saved.logs.first.value, 2);
+  });
+
+  test('la nota es opcional y se guarda limpia', () async {
+    composer.setNote('   ');
+    composer.selectMood(3);
+    expect(await composer.save(), ComposeResult.saved);
+    expect((await entries.forDay(DateTime(2026, 12, 30))).first.note, isNull);
+
+    composer.setNote('  paseo largo  ');
+    composer.selectMood(5);
+    await composer.save();
+    final day = await entries.forDay(DateTime(2026, 12, 30));
+    expect(day.first.note, 'paseo largo');
+    expect(day.first.loggedAt.hour, 14);
+  });
+
+  test('yes/no: no registrado -> sí -> no -> no registrado', () async {
+    final caca = byName('Caca');
+    final id = caca.id!;
+    expect(composer.draftLogs[id], isNull, reason: 'no registrado al empezar');
+
+    composer.cycleYesNo(caca);
+    expect(composer.draftLogs[id], 1, reason: 'sí');
+    composer.cycleYesNo(caca);
+    expect(composer.draftLogs[id], 0, reason: 'no es un registro');
+    composer.cycleYesNo(caca);
+    expect(composer.draftLogs[id], isNull,
+        reason: 'el tercer toque vuelve a no registrado');
+
+    // Guardar con un tracker "no" registrado: se guarda el cero.
+    composer.cycleYesNo(caca);
+    composer.cycleYesNo(caca);
+    expect(await composer.save(), ComposeResult.saved,
+        reason: '"no" registrado es contenido');
+    final logs = (await entries.forDay(DateTime(2026, 12, 30))).first.logs;
+    expect(logs.single.value, 0, reason: 'cero registrado se conserva como cero');
+  });
+
+  test('el cero de un contador no es "no registrado"', () async {
+    final agua = byName('Agua');
+    final id = agua.id!;
+
+    composer.bumpCounter(id, -1);
+    expect(composer.draftLogs[id], 0, reason: '0 vasos registrado se queda 0');
+    expect(composer.canSave, isTrue);
+
+    composer.setTrackerValue(id, null);
+    expect(composer.draftLogs[id], isNull);
+    expect(composer.canSave, isFalse, reason: 'volver a no registrado no guarda');
+
+    composer.bumpCounter(id, 3);
+    expect(composer.draftLogs[id], 3);
+    composer.bumpCounter(id, -3);
+    expect(composer.draftLogs[id], 0);
+  });
+
+  test('la escala se queda en 1..5 y la duración en medias horas y 0..24', () {
+    final energia = byName('Energía');
+    composer.setTrackerValue(energia.id!, 6);
+    expect(composer.draftLogs[energia.id!], 5);
+    composer.setTrackerValue(energia.id!, 0);
+    expect(composer.draftLogs[energia.id!], 1,
+        reason: 'la escala empieza en 1: 0 no es un valor de escala');
+
+    final sueno = byName('Sueño');
+    composer.bumpDuration(sueno.id!, 1);
+    expect(composer.draftLogs[sueno.id!], 1.0);
+    composer.bumpDuration(sueno.id!, 0.5);
+    expect(composer.draftLogs[sueno.id!], 1.5, reason: 'pasos de media hora');
+    composer.bumpDuration(sueno.id!, 40);
+    expect(composer.draftLogs[sueno.id!], 24.0, reason: 'el día tiene 24 horas');
+    composer.bumpDuration(sueno.id!, -40);
+    expect(composer.draftLogs[sueno.id!], 0.0);
+  });
+
+  test('los días futuros se rechazan y avisan', () async {
+    expect(composer.setDate(DateTime(2026, 12, 31)), isFalse);
+    expect(composer.lastError, 'No se puede registrar un día futuro.');
+    expect(composer.date, DateTime(2026, 12, 30), reason: 'la fecha no cambia');
+
+    // Ayer sí se puede: la fecha y la hora se editan.
+    expect(composer.setDate(DateTime(2026, 12, 29)), isTrue);
+    expect(composer.lastError, isNull);
+    expect(composer.setDate(DateTime(2026, 12, 29, 20, 30)), isTrue);
+    expect(composer.date, DateTime(2026, 12, 29));
+
+    composer.selectMood(2);
+    expect(await composer.save(), ComposeResult.saved);
+    final saved = (await entries.forDay(DateTime(2026, 12, 29))).first;
+    expect(saved.loggedAt, DateTime(2026, 12, 29, 14, 35),
+        reason: 'la hora elegida se guarda con la fecha editada');
+  });
+
+  test('una hora futura se rechaza', () {
+    expect(composer.setTime(const TimeOfDay(hour: 15, minute: 0)), isFalse);
+    expect(composer.lastError, 'No se puede registrar un día futuro.');
+    expect(composer.time, const TimeOfDay(hour: 14, minute: 35));
+
+    expect(composer.setTime(const TimeOfDay(hour: 8, minute: 10)), isTrue);
+    expect(composer.draftDateTime, DateTime(2026, 12, 30, 8, 10));
+  });
+
+  test('el borrador se guarda con la fecha y hora editadas', () async {
+    composer.setDate(DateTime(2026, 12, 20));
+    composer.setTime(const TimeOfDay(hour: 21, minute: 45));
+    composer.selectMood(1);
+    await composer.save();
+
+    expect(await entries.forDay(DateTime(2026, 12, 20)), hasLength(1));
+    expect((await entries.forDay(DateTime(2026, 12, 20))).first.loggedAt,
+        DateTime(2026, 12, 20, 21, 45));
+    expect(await entries.forDay(DateTime(2026, 12, 30)), isEmpty);
+  });
+
+  test('varias entradas el mismo día, y borrar una deja las demás', () async {
+    composer.selectMood(3);
+    await composer.save();
+    composer.setTime(const TimeOfDay(hour: 9, minute: 0));
+    composer.setTrackerValue(byName('Agua').id!, 1);
+    await composer.save();
+
+    expect(composer.todayEntries, hasLength(2));
+    expect(composer.todayEntries.first.loggedAt.hour, 14,
+        reason: 'la más reciente primero');
+
+    // Se borra la que se creó primero (la de las 14:00): queda la otra.
+    final creadaPrimera = composer.todayEntries.first.id!;
+    await composer.deleteEntry(creadaPrimera);
+    expect(composer.todayEntries, hasLength(1));
+    expect(composer.todayEntries.first.loggedAt.hour, 9,
+        reason: 'queda la entrada restante');
+    expect(await entries.count(), 1);
+  });
+
+  test('el tracker archivado deja de estar disponible', () async {
+    final caca = byName('Caca');
+    await trackers.archive(caca.id!, true);
+    await composer.load();
+
+    expect(composer.activeTrackers.map((t) => t.name), isNot(contains('Caca')));
+    expect(composer.groups(), ['Salud', 'Ocio', 'Casa']);
+    expect(composer.trackersIn('Salud').length, 3);
+  });
+
+  test('la entrada en la base conserva fecha, hora, mood y trackers', () async {
+    composer.selectMood(5);
+    composer.setTrackerValue(byName('Energía').id!, 4);
+    composer.bumpDuration(byName('Caminar').id!, 1);
+    composer.setNote('tarde tranquila');
+    await composer.save();
+
+    final saved = (await entries.forDay(DateTime(2026, 12, 30))).first;
+    expect(saved.date, DateTime(2026, 12, 30));
+    expect(dayKey(saved.date), '2026-12-30');
+    expect(saved.mood, 5);
+    expect(saved.note, 'tarde tranquila');
+    expect(saved.logs.length, 2);
+    expect(saved.hasContent, isTrue);
+    expect(trackerValueLabel(byName('Agua'), 3), '3 vasos');
+    expect(trackerValueLabel(byName('Sueño'), 7.5), '7.5 h');
+    expect(trackerValueLabel(byName('Caca'), 0), 'no');
+    expect(trackerValueLabel(byName('Energía'), 4), '4');
+  });
+}
