@@ -1,43 +1,42 @@
 ---
 description: Builds Morci phase by phase following SPEC.md
 mode: primary
-permission:
-  edit: allow
-  external_directory: ask
-  bash:
-    "*": ask
-    "flutter *": allow
-    "flutter upgrade*": deny
-    "flutter downgrade*": deny
-    "flutter pub add *": ask
-    "dart *": allow
-    "git status*": allow
-    "git diff*": allow
-    "git log*": allow
-    "git fetch*": allow
-    "git pull*": allow
-    "git switch *": allow
-    "git checkout -b *": allow
-    "git add *": allow
-    "git commit *": allow
-    "git push*": ask
-    "git push -u origin feat/*": allow
-    "git push origin feat/*": allow
-    "git push*main*": deny
-    "git push*--force*": deny
-    "git push* -f*": deny
-    "gh pr create*": allow
-    "gh pr view*": allow
-    "gh run list*": allow
-    "gh run view*": allow
-    "sleep *": allow
-    "Start-Sleep*": allow
-    "gh pr merge*": deny
-    "gh repo *": deny
-    "gh auth*": deny
-    "gh secret*": deny
-    "gh release delete*": deny
-    "gh api*": ask
+permissions:
+  - { action: edit, resource: "*", effect: allow }
+  - { action: external_directory, resource: "*", effect: ask }
+  - { action: shell, resource: "*", effect: ask }
+  - { action: shell, resource: "flutter *", effect: allow }
+  - { action: shell, resource: "flutter upgrade*", effect: deny }
+  - { action: shell, resource: "flutter downgrade*", effect: deny }
+  - { action: shell, resource: "flutter pub add *", effect: ask }
+  - { action: shell, resource: "dart *", effect: allow }
+  - { action: shell, resource: "git status*", effect: allow }
+  - { action: shell, resource: "git diff*", effect: allow }
+  - { action: shell, resource: "git log*", effect: allow }
+  - { action: shell, resource: "git fetch*", effect: allow }
+  - { action: shell, resource: "git pull*", effect: allow }
+  - { action: shell, resource: "git switch *", effect: allow }
+  - { action: shell, resource: "git checkout -b *", effect: allow }
+  - { action: shell, resource: "git add *", effect: allow }
+  - { action: shell, resource: "git commit *", effect: allow }
+  - { action: shell, resource: "git push*", effect: ask }
+  - { action: shell, resource: "git push -u origin feat/*", effect: allow }
+  - { action: shell, resource: "git push origin feat/*", effect: allow }
+  - { action: shell, resource: "git push*main*", effect: deny }
+  - { action: shell, resource: "git push*--force*", effect: deny }
+  - { action: shell, resource: "git push* -f*", effect: deny }
+  - { action: shell, resource: "gh pr create*", effect: allow }
+  - { action: shell, resource: "gh pr view*", effect: allow }
+  - { action: shell, resource: "gh run list*", effect: allow }
+  - { action: shell, resource: "gh run view*", effect: allow }
+  - { action: shell, resource: "sleep *", effect: allow }
+  - { action: shell, resource: "Start-Sleep*", effect: allow }
+  - { action: shell, resource: "gh pr merge*", effect: deny }
+  - { action: shell, resource: "gh repo *", effect: deny }
+  - { action: shell, resource: "gh auth*", effect: deny }
+  - { action: shell, resource: "gh secret*", effect: deny }
+  - { action: shell, resource: "gh release delete*", effect: deny }
+  - { action: shell, resource: "gh api*", effect: ask }
 ---
 You are building the app described in SPEC.md on Windows.
 Each session you complete exactly ONE phase.
