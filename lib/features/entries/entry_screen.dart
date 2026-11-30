@@ -39,8 +39,19 @@ class _EntryScreenState extends State<EntryScreen> {
         : spanishDate(composer.date);
 
     return Scaffold(
+      // «Guardar» queda fijo abajo: se toca siempre, sin buscarlo en la lista.
+      bottomNavigationBar: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 12),
+          child: FilledButton(
+            key: const ValueKey('save-button'),
+            onPressed: () => _save(context, composer),
+            child: const Text('Guardar'),
+          ),
+        ),
+      ),
       body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 20),
         children: [
           _DateBar(
             dateLabel: dateLabel,
@@ -64,6 +75,8 @@ class _EntryScreenState extends State<EntryScreen> {
             ),
           ),
           const SizedBox(height: 22),
+          TodayList(composer: composer),
+          const SizedBox(height: 22),
           Text(
             'Trackers',
             style: theme.textTheme.titleMedium
@@ -83,7 +96,11 @@ class _EntryScreenState extends State<EntryScreen> {
                 ),
                 const SizedBox(height: 4),
                 for (final tracker in composer.trackersIn(group))
-                  TrackerRow(tracker: tracker, composer: composer),
+                  TrackerRow(
+                    key: ValueKey('row-${tracker.id}'),
+                    tracker: tracker,
+                    composer: composer,
+                  ),
                 const SizedBox(height: 10),
               ],
             ),
@@ -97,14 +114,6 @@ class _EntryScreenState extends State<EntryScreen> {
               hintText: '¿Qué pasó hoy?',
             ),
           ),
-          const SizedBox(height: 18),
-          FilledButton(
-            key: const ValueKey('save-button'),
-            onPressed: () => _save(context, composer),
-            child: const Text('Guardar'),
-          ),
-          const SizedBox(height: 24),
-          TodayList(composer: composer),
         ],
       ),
     );
@@ -130,7 +139,10 @@ class _EntryScreenState extends State<EntryScreen> {
       firstDate: DateTime(2024),
       lastDate: DateTime.now(),
     );
-    if (picked != null) composer.setDate(picked);
+    if (picked == null) return;
+    if (!composer.setDate(picked) && context.mounted) {
+      showMorciToast(context, composer.lastError ?? 'Día futuro.');
+    }
   }
 
   Future<void> _pickTime(BuildContext context, EntryComposer composer) async {
@@ -138,7 +150,10 @@ class _EntryScreenState extends State<EntryScreen> {
       context: context,
       initialTime: composer.time,
     );
-    if (picked != null) composer.setTime(picked);
+    if (picked == null) return;
+    if (!composer.setTime(picked) && context.mounted) {
+      showMorciToast(context, composer.lastError ?? 'Hora futura.');
+    }
   }
 }
 
@@ -175,6 +190,7 @@ class _DateBar extends StatelessWidget {
               borderRadius: BorderRadius.circular(12),
               child: Text(
                 dateLabel,
+                overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall
                     ?.copyWith(fontWeight: FontWeight.w600),
               ),
@@ -184,11 +200,17 @@ class _DateBar extends StatelessWidget {
             key: const ValueKey('time-button'),
             onTap: onTapTime,
             borderRadius: BorderRadius.circular(12),
-            child: Text(
-              timeLabel,
-              style: theme.textTheme.titleSmall?.copyWith(
-                fontWeight: FontWeight.w600,
-                color: scheme.primary,
+            child: ConstrainedBox(
+              // La hora tiene hueco fijo: la fecha larga no la desborda.
+              constraints: const BoxConstraints(minWidth: 56),
+              child: Text(
+                timeLabel,
+                textAlign: TextAlign.end,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: scheme.primary,
+                ),
               ),
             ),
           ),
@@ -206,17 +228,26 @@ class FaceRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-      children: [
-        for (final level in Mood.levels)
-          MoodFace(
-            key: ValueKey('face-$level'),
-            level: level,
-            selected: composer.mood == level,
-            onTap: () => composer.selectMood(level),
-          ),
-      ],
+    // Las cinco caras caben en cualquier ancho: se encogen si hace falta.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = (constraints.maxWidth / Mood.levels.length)
+            .clamp(44.0, 72.0)
+            .toDouble();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            for (final level in Mood.levels)
+              MoodFace(
+                key: ValueKey('face-$level'),
+                level: level,
+                size: size,
+                selected: composer.mood == level,
+                onTap: () => composer.selectMood(level),
+              ),
+          ],
+        );
+      },
     );
   }
 }
@@ -270,23 +301,31 @@ class TrackerRow extends StatelessWidget {
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                tracker.name,
-                style: theme.textTheme.bodyMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
+              // El nombre y el valor van en dos líneas: la fila entra entera
+              // en una pantalla estrecha, y el control queda a la derecha.
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tracker.name,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium
+                        ?.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    value == null
+                        ? 'No registrado'
+                        : trackerValueLabel(tracker, value),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: value == null
+                          ? MorciPalette.muted(scheme).withValues(alpha: 0.8)
+                          : MorciPalette.ink(scheme),
+                    ),
+                  ),
+                ],
               ),
             ),
-            Text(
-              value == null
-                  ? 'No registrado'
-                  : trackerValueLabel(tracker, value),
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: value == null
-                    ? MorciPalette.muted(scheme).withValues(alpha: 0.8)
-                    : MorciPalette.ink(scheme),
-              ),
-            ),
-            const SizedBox(width: 8),
             _control(id, value),
           ],
         ),
