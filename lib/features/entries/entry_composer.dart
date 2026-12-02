@@ -39,6 +39,9 @@ class EntryComposer extends ChangeNotifier {
   /// Si la fecha o la hora se tocaron a mano. Si no, la entrada se graba con
   /// el momento de guardar: la app puede llevar horas (o días) abierta.
   bool _whenEdited = false;
+
+  /// Id de la entrada que se edita; `null` al crear una nueva.
+  int? _editingId;
   final Map<int, double> _logs = <int, double>{};
   List<Tracker> _trackers = <Tracker>[];
   List<TrackerCategory> _categories = <TrackerCategory>[];
@@ -56,6 +59,32 @@ class EntryComposer extends ChangeNotifier {
   Map<int, double> get draftLogs => Map<int, double>.from(_logs);
 
   bool get canSave => _mood != null || _logs.isNotEmpty;
+
+  /// Editando una entrada guardada (desde el calendario).
+  bool get isEditing => _editingId != null;
+
+  /// Carga [entry] en el borrador para editarla; «Guardar» la actualiza.
+  void startEditing(MorciEntry entry) {
+    _editingId = entry.id;
+    _date = startOfDay(entry.date);
+    _time = TimeOfDay(hour: entry.loggedAt.hour, minute: entry.loggedAt.minute);
+    _whenEdited = true;
+    _mood = entry.mood;
+    _note = entry.note ?? '';
+    _logs
+      ..clear()
+      ..addEntries(entry.logs.map((l) => MapEntry(l.trackerId, l.value)));
+    notifyListeners();
+  }
+
+  /// Borrador nuevo fijado a [day] («Añadir entrada a este día»).
+  void startOnDay(DateTime day) {
+    final now = _clock();
+    _date = startOfDay(day);
+    _time = TimeOfDay(hour: now.hour, minute: now.minute);
+    _whenEdited = true;
+    notifyListeners();
+  }
 
   /// Trackers activos por categoría, sin secciones vacías.
   List<TrackerSection> get sections => trackerSections(_categories, _trackers);
@@ -77,6 +106,15 @@ class EntryComposer extends ChangeNotifier {
     _followClock();
     await trackers.ensureSeeded();
     _trackers = await trackers.active();
+    if (isEditing) {
+      // Al editar, los archivados con valor en la entrada siguen visibles:
+      // si no, al guardar se perdería lo registrado.
+      _trackers = [
+        ..._trackers,
+        for (final t in await trackers.all())
+          if (t.archived && _logs.containsKey(t.id)) t,
+      ];
+    }
     _categories = await trackers.categories();
     // Lo elegido de un tracker que se acaba de archivar no se guarda.
     _logs.removeWhere((id, _) => _trackerOf(id) == null);
@@ -103,19 +141,17 @@ class EntryComposer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// yes/no: no registrado → sí → no → no registrado.
-  void cycleYesNo(Tracker tracker) {
+  /// Sí/no es un interruptor: hecho ↔ no registrado (no hay «no», spec).
+  void toggleDone(Tracker tracker) {
     final id = tracker.id ?? 0;
-    final current = _logs[id];
-    if (current == null) {
-      _logs[id] = 1;
-    } else if (current >= 0.5) {
-      _logs[id] = 0;
-    } else {
-      // Tercer toque: vuelve a "no registrado", que no es lo mismo que "no".
-      _logs.remove(id);
-    }
-    notifyListeners();
+    final done = (_logs[id] ?? 0) >= 0.5;
+    setTrackerValue(id, done ? null : 1);
+  }
+
+  /// Toca un valor (escala, valor rápido): lo elige, o lo quita si ya era el
+  /// elegido. Así cualquier tracker vuelve a «no registrado».
+  void toggleValue(int trackerId, double value) {
+    setTrackerValue(trackerId, _logs[trackerId] == value ? null : value);
   }
 
   /// Opciones: toca la opción [index] del [group]. Elegir otra del mismo
@@ -212,8 +248,8 @@ class EntryComposer extends ChangeNotifier {
       notifyListeners();
       return ComposeResult.futureDate;
     }
-    await entries.save(
-      MorciEntry(
+    final entry = MorciEntry(
+        id: _editingId,
         date: _date,
         loggedAt: draftDateTime,
         mood: _mood,
@@ -222,8 +258,13 @@ class EntryComposer extends ChangeNotifier {
           for (final entry in _logs.entries)
             TrackerLog(trackerId: entry.key, value: entry.value),
         ],
-      ),
-    );
+      );
+    if (isEditing) {
+      await entries.update(entry);
+    } else {
+      await entries.save(entry);
+    }
+    _editingId = null;
     _mood = null;
     _note = '';
     _logs.clear();

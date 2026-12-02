@@ -95,36 +95,36 @@ void main() {
     expect(day.first.loggedAt.hour, 14);
   });
 
-  test('yes/no: no registrado -> sí -> no -> no registrado', () async {
+  test('sí/no es un interruptor: hecho <-> no registrado', () async {
     final caca = byName('Caca');
     final id = caca.id!;
     expect(composer.draftLogs[id], isNull, reason: 'no registrado al empezar');
 
-    composer.cycleYesNo(caca);
-    expect(composer.draftLogs[id], 1, reason: 'sí');
-    composer.cycleYesNo(caca);
-    expect(composer.draftLogs[id], 0, reason: 'no es un registro');
-    composer.cycleYesNo(caca);
-    expect(
-      composer.draftLogs[id],
-      isNull,
-      reason: 'el tercer toque vuelve a no registrado',
-    );
+    composer.toggleDone(caca);
+    expect(composer.draftLogs[id], 1, reason: 'hecho');
+    composer.toggleDone(caca);
+    expect(composer.draftLogs[id], isNull, reason: 'no hay «no»: se desmarca');
 
-    // Guardar con un tracker "no" registrado: se guarda el cero.
-    composer.cycleYesNo(caca);
-    composer.cycleYesNo(caca);
-    expect(
-      await composer.save(),
-      ComposeResult.saved,
-      reason: '"no" registrado es contenido',
-    );
+    composer.toggleDone(caca);
+    expect(await composer.save(), ComposeResult.saved);
     final logs = (await entries.forDay(DateTime(2026, 12, 30))).first.logs;
-    expect(
-      logs.single.value,
-      0,
-      reason: 'cero registrado se conserva como cero',
-    );
+    expect(logs.single.value, 1);
+  });
+
+  test('cualquier valor se puede desmarcar', () {
+    final energia = byName('Energía').id!;
+    composer.toggleValue(energia, 3);
+    expect(composer.draftLogs[energia], 3);
+    composer.toggleValue(energia, 4);
+    expect(composer.draftLogs[energia], 4, reason: 'otro valor lo cambia');
+    composer.toggleValue(energia, 4);
+    expect(composer.draftLogs[energia], isNull, reason: 'el mismo lo quita');
+
+    final agua = byName('Agua').id!;
+    composer.bumpCounter(agua, 2);
+    composer.setTrackerValue(agua, null);
+    expect(composer.draftLogs[agua], isNull, reason: 'la ✕ del contador');
+    expect(composer.canSave, isFalse);
   });
 
   test('el cero de un contador no es "no registrado"', () async {
@@ -271,7 +271,9 @@ void main() {
     expect(saved.hasContent, isTrue);
     expect(trackerValueLabel(byName('Agua'), 3), '3 vasos');
     expect(trackerValueLabel(byName('Siesta'), 7.5), '7.5 h');
-    expect(trackerValueLabel(byName('Caca'), 0), 'no');
+    expect(trackerValueLabel(byName('Caca'), 1), 'hecho');
+    expect(trackerValueLabel(byName('Caca'), 0), 'no hecho',
+        reason: 'un «no» antiguo se lee como no hecho');
     expect(trackerValueLabel(byName('Energía'), 4), '4');
   });
 
@@ -338,6 +340,73 @@ void main() {
       await live.save();
       expect(live.todayEntries, isEmpty, reason: 'la lista es la de hoy');
       expect(live.date, DateTime(2026, 12, 30));
+    });
+  });
+
+  group('editar una entrada', () {
+    test('cargar, cambiar y guardar actualiza la misma entrada', () async {
+      composer.selectMood(2);
+      composer.toggleDone(byName('Caca'));
+      composer.setNote('antes');
+      await composer.save();
+      final original = (await entries.forDay(DateTime(2026, 12, 30))).single;
+
+      final editor = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => _now,
+      )..startEditing(original);
+      await editor.load();
+      expect(editor.isEditing, isTrue);
+      expect(editor.mood, 2);
+      expect(editor.note, 'antes');
+      expect(editor.draftLogs, {byName('Caca').id!: 1});
+
+      editor.selectMood(4);
+      editor.setNote('después');
+      expect(await editor.save(), ComposeResult.saved);
+
+      final after = await entries.forDay(DateTime(2026, 12, 30));
+      expect(after, hasLength(1), reason: 'actualiza, no crea otra');
+      expect(after.single.id, original.id);
+      expect(after.single.mood, 4);
+      expect(after.single.note, 'después');
+      expect(after.single.loggedAt, original.loggedAt, reason: 'la hora se queda');
+    });
+
+    test('lo registrado en un tracker archivado no se pierde al editar',
+        () async {
+      final caca = byName('Caca');
+      composer.toggleDone(caca);
+      composer.selectMood(3);
+      await composer.save();
+      await trackers.archive(caca.id!, true);
+      final original = (await entries.forDay(DateTime(2026, 12, 30))).single;
+
+      final editor = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => _now,
+      )..startEditing(original);
+      await editor.load();
+      expect(editor.activeTrackers.map((t) => t.name), contains('Caca'));
+      editor.selectMood(5);
+      await editor.save();
+      expect((await entries.forDay(DateTime(2026, 12, 30))).single.logs,
+          [TrackerLog(trackerId: caca.id!, value: 1)]);
+    });
+
+    test('añadir a un día pasado usa ese día', () async {
+      final editor = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => _now,
+      )..startOnDay(DateTime(2026, 12, 20));
+      await editor.load();
+      expect(editor.isEditing, isFalse);
+      editor.selectMood(3);
+      await editor.save();
+      expect(await entries.forDay(DateTime(2026, 12, 20)), hasLength(1));
     });
   });
 }

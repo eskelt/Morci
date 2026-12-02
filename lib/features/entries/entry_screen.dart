@@ -16,7 +16,11 @@ import 'spanish_date.dart';
 /// Pantalla de registro: cara, trackers y nota, con fecha y hora editables.
 /// Guardar es dos toques: elegir la cara y tocar «Guardar».
 class EntryScreen extends StatefulWidget {
-  const EntryScreen({super.key});
+  const EntryScreen({super.key, this.standalone = false});
+
+  /// Abierta desde el calendario (editar, o añadir a un día): con barra de
+  /// título, sin la lista de hoy, y al guardar vuelve atrás.
+  final bool standalone;
 
   @override
   State<EntryScreen> createState() => _EntryScreenState();
@@ -24,19 +28,32 @@ class EntryScreen extends StatefulWidget {
 
 class _EntryScreenState extends State<EntryScreen> {
   late final AppLifecycleListener _lifecycle;
+  late final EntryComposer _composer;
+
+  /// La nota sigue al borrador: se vacía al guardar y trae la de la entrada
+  /// que se edita.
+  final TextEditingController _note = TextEditingController();
 
   @override
   void initState() {
     super.initState();
     // Trackers sembrados y lo registrado hoy, al abrir la pantalla.
-    final composer = context.read<EntryComposer>();
-    composer.load();
+    _composer = context.read<EntryComposer>();
+    _composer.load();
+    _note.text = _composer.note;
+    _composer.addListener(_syncNote);
     // Al volver a la app: la hora y la lista de hoy se ponen al día.
-    _lifecycle = AppLifecycleListener(onResume: composer.load);
+    _lifecycle = AppLifecycleListener(onResume: _composer.load);
+  }
+
+  void _syncNote() {
+    if (_note.text != _composer.note) _note.text = _composer.note;
   }
 
   @override
   void dispose() {
+    _composer.removeListener(_syncNote);
+    _note.dispose();
     _lifecycle.dispose();
     super.dispose();
   }
@@ -52,7 +69,16 @@ class _EntryScreenState extends State<EntryScreen> {
             ? 'Hoy, ${spanishDate(composer.date)}'
             : spanishDate(composer.date);
 
+    final standalone = widget.standalone;
     return Scaffold(
+      appBar:
+          standalone
+              ? AppBar(
+                title: Text(
+                  composer.isEditing ? 'Editar entrada' : 'Nueva entrada',
+                ),
+              )
+              : null,
       // «Guardar» queda fijo abajo: se toca siempre, sin buscarlo en la lista.
       bottomNavigationBar: SafeArea(
         child: Padding(
@@ -83,14 +109,16 @@ class _EntryScreenState extends State<EntryScreen> {
           const SizedBox(height: 12),
           FaceRow(composer: composer),
           const SizedBox(height: 8),
-          Text(
-            'Guarda con dos toques: toca la cara y luego «Guardar».',
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: MorciPalette.muted(scheme),
+          if (!standalone) ...[
+            Text(
+              'Guarda con dos toques: toca la cara y luego «Guardar».',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: MorciPalette.muted(scheme),
+              ),
             ),
-          ),
-          const SizedBox(height: 22),
-          TodayList(composer: composer),
+            const SizedBox(height: 22),
+            TodayList(composer: composer),
+          ],
           const SizedBox(height: 22),
           Row(
             children: [
@@ -135,6 +163,7 @@ class _EntryScreenState extends State<EntryScreen> {
           const SizedBox(height: 6),
           TextField(
             key: const ValueKey('note-field'),
+            controller: _note,
             maxLines: 3,
             onChanged: composer.setNote,
             decoration: const InputDecoration(
@@ -150,6 +179,11 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _save(BuildContext context, EntryComposer composer) async {
     final result = await composer.save();
     if (!context.mounted) return;
+    if (widget.standalone && result == ComposeResult.saved) {
+      // Vuelve al calendario, que avisa y se refresca.
+      Navigator.of(context).pop(true);
+      return;
+    }
     showMorciToast(context, switch (result) {
       ComposeResult.saved => 'Guardado ✓',
       ComposeResult.futureDate => composer.lastError ?? 'Día futuro.',
@@ -294,14 +328,16 @@ class TrackerRow extends StatelessWidget {
     final value = composer.draftLogs[id];
     final color = Color(tracker.color);
 
-    return Semantics(
-      value:
-          value == null ? 'no registrado' : trackerValueLabel(tracker, value),
-      child: Container(
+    final isToggle = tracker.type == TrackerType.yesNo;
+    final highlighted = isToggle && _done(value);
+    final row = Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
         decoration: BoxDecoration(
-          color: MorciPalette.card(scheme).withValues(alpha: 0.6),
+          color:
+              highlighted
+                  ? color.withValues(alpha: 0.28)
+                  : MorciPalette.card(scheme).withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(MorciRadii.medium),
           border: Border.all(
             color:
@@ -363,9 +399,34 @@ class TrackerRow extends StatelessWidget {
             if (_wide) _control(id, value),
           ],
         ),
-      ),
+      );
+    return Semantics(
+      value:
+          value == null ? 'no registrado' : trackerValueLabel(tracker, value),
+      button: isToggle,
+      toggled: isToggle ? highlighted : null,
+      child:
+          isToggle
+              ? InkWell(
+                key: ValueKey('log-$id'),
+                borderRadius: BorderRadius.circular(MorciRadii.medium),
+                onTap: () => composer.toggleDone(tracker),
+                child: row,
+              )
+              : row,
     );
   }
+
+  static bool _done(double? value) => (value ?? 0) >= 0.5;
+
+  /// ✕: vuelve a «no registrado».
+  Widget _clear(int id, Color color) => _Pill(
+        key: ValueKey('clear-$id'),
+        label: '✕',
+        filled: false,
+        color: color,
+        onPressed: () => composer.setTrackerValue(id, null),
+      );
 
   /// Controles que van en su propia línea, a todo el ancho.
   bool get _wide =>
@@ -377,12 +438,13 @@ class TrackerRow extends StatelessWidget {
     final color = Color(tracker.color);
     switch (tracker.type) {
       case TrackerType.yesNo:
-        return _Pill(
-          key: ValueKey('log-$id'),
-          label: value == null ? 'Sí' : (value >= 0.5 ? 'Sí ✓' : 'No'),
-          filled: value != null,
-          color: color,
-          onPressed: () => composer.cycleYesNo(tracker),
+        // Toda la fila es el interruptor; esto sólo lo indica.
+        return Padding(
+          padding: const EdgeInsets.all(8),
+          child: Icon(
+            _done(value) ? Icons.check_circle : Icons.circle_outlined,
+            color: color,
+          ),
         );
       case TrackerType.counter:
         return Row(
@@ -402,6 +464,10 @@ class TrackerRow extends StatelessWidget {
               color: color,
               onPressed: () => composer.bumpCounter(id, 1),
             ),
+            if (value != null) ...[
+              const SizedBox(width: 4),
+              _clear(id, color),
+            ],
           ],
         );
       case TrackerType.scale:
@@ -418,7 +484,7 @@ class TrackerRow extends StatelessWidget {
                     filled: value != null && i <= value,
                     selected: value == i.toDouble(),
                     color: color,
-                    onTap: () => composer.setTrackerValue(id, i.toDouble()),
+                    onTap: () => composer.toggleValue(id, i.toDouble()),
                   ),
                 ),
             ],
@@ -439,7 +505,7 @@ class TrackerRow extends StatelessWidget {
                   label: trackerValueLabel(tracker, quick),
                   selected: value == quick,
                   color: color,
-                  onTap: () => composer.setTrackerValue(id, quick),
+                  onTap: () => composer.toggleValue(id, quick),
                 ),
               _Pill(
                 key: ValueKey('dec-$id'),
@@ -455,6 +521,7 @@ class TrackerRow extends StatelessWidget {
                 color: color,
                 onPressed: () => composer.bumpDuration(id, 0.5),
               ),
+              if (value != null) _clear(id, color),
             ],
           ),
         );

@@ -34,3 +34,14 @@ String spanishTime(DateTime dt) {
   final m = dt.minute.toString().padLeft(2, '0');
   return '$h:$m';
 }
+
+/// `diciembre de 2026`.
+String spanishMonth(int year, int month) => '${_months[month - 1]} de $year';
+
+/// Inicial del mes: `E`, `F`…
+String spanishMonthInitial(int month) => _months[month - 1][0].toUpperCase();
+
+/// Iniciales de lunes a domingo (la semana empieza en lunes).
+const List<String> spanishWeekdayInitials = <String>[
+  'L', 'M', 'X', 'J', 'V', 'S', 'D',
+];

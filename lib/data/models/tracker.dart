@@ -216,7 +216,8 @@ double normalizeTrackerValue(Tracker tracker, double value) {
 String trackerValueLabel(Tracker tracker, double value) {
   switch (tracker.type) {
     case TrackerType.yesNo:
-      return value >= 0.5 ? 'sí' : 'no';
+      // Interruptor: hecho o no; un «no» antiguo (0) se lee como no hecho.
+      return value >= 0.5 ? 'hecho' : 'no hecho';
     case TrackerType.counter:
       final n = value.toInt();
       return tracker.unit.isEmpty ? '$n' : '$n ${tracker.unit}';
