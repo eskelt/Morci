@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math';
 
 import 'reminder_texts.dart';
 
@@ -91,26 +92,22 @@ class PlannedNotification {
 }
 
 /// Días por delante que se programan. Una notificación por día y no una
-/// repetida, para que el texto rote; se reprograma al abrir la app.
+/// repetida, para que cada una lleve su texto; se reprograma al abrir la app.
 const int plannedDays = 30;
 
 /// Las notificaciones de los próximos [plannedDays] días de los recordatorios
-/// activos, a partir de [now] (lo que ya pasó hoy no se programa).
+/// activos, a partir de [now] (lo que ya pasó hoy no se programa). Cada una
+/// con un texto al azar de [ReminderTexts.bodies].
 List<PlannedNotification> planNotifications(
   List<Reminder> reminders,
-  DateTime now,
-) {
+  DateTime now, {
+  Random? random,
+}) {
+  random ??= Random();
   final bodies = ReminderTexts.bodies;
   final today = DateTime(now.year, now.month, now.day);
-  // En UTC: el cambio de hora no descuadra la cuenta de días.
-  final dayNumber =
-      DateTime.utc(
-        today.year,
-        today.month,
-        today.day,
-      ).difference(DateTime.utc(2000)).inDays;
   return [
-    for (final (index, r) in reminders.indexed)
+    for (final r in reminders)
       if (r.enabled)
         for (var d = 0; d < plannedDays; d++)
           if (DateTime(today.year, today.month, today.day + d, r.hour, r.minute)
@@ -118,7 +115,7 @@ List<PlannedNotification> planNotifications(
             PlannedNotification(
               r.id * 100 + d,
               at,
-              bodies[(dayNumber + d + index) % bodies.length],
+              bodies[random.nextInt(bodies.length)],
             ),
   ];
 }

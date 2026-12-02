@@ -1,12 +1,12 @@
 /// Textos de las notificaciones de recordatorio, juntos para revisarlos.
-/// Cada día se usa uno distinto, en rotación.
+/// Cada aviso lleva uno al azar.
 class ReminderTexts {
   ReminderTexts._();
 
   /// Título de la notificación.
   static const String title = 'Morci';
 
-  /// Cuerpos posibles; se rotan por día y por recordatorio.
+  /// Cuerpos posibles; cada aviso elige uno al azar.
   static const List<String> bodies = [
     '¿Qué tal va el día? 🌱',
     '¿Cómo está siendo hoy?',
@@ -24,7 +24,7 @@ class ReminderTexts {
     'Muy tarde! Muuuy tarde!',
     'Hola amiguitos de YouTube',
     'Hoy yo seré la luz que te guíe',
-    'Ánimo'
+    'Ánimo',
   ];
 
   /// Nombre del canal en los ajustes de notificaciones de Android.

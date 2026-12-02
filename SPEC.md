@@ -127,7 +127,7 @@ Repo: https://github.com/eskelt/Morci (public)
 - Local notifications (flutter_local_notifications), inexact mode (no exact
   alarm permission). Android 13+ asks for permission when adding or turning
   one on; denied, it stays off with a gentle toast.
-- The text rotates by day. All texts live in `ReminderTexts`
+- Each notification gets a random text. All texts live in `ReminderTexts`
   (`lib/features/reminders/reminder_texts.dart`).
 - One notification per day is scheduled for the next 30 days and rescheduled
   on every app start and change. Rescheduled after reboot.

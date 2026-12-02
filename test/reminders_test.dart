@@ -30,12 +30,12 @@ void main() {
       expect(plan.map((n) => n.id).toSet().length, plan.length);
     });
 
-    test('el texto rota cada día y sale de ReminderTexts', () {
+    test('cada aviso lleva un texto al azar de ReminderTexts', () {
       final plan = planNotifications(const [
         Reminder(id: 1, hour: 21, minute: 0),
       ], now());
       expect(plan.every((n) => ReminderTexts.bodies.contains(n.body)), isTrue);
-      expect(plan[0].body, isNot(plan[1].body));
+      expect(plan.map((n) => n.body).toSet().length, greaterThan(1));
     });
 
     test('se guarda y se lee igual; lo roto se ignora', () {

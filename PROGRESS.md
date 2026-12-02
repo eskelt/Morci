@@ -309,7 +309,7 @@ Rama: `feat/phase-5`. El bloqueo con PIN y huella se quita del plan.
 ### Hecho
 - **Recordatorios** (`lib/features/reminders/`): hasta 5, con hora e
   interruptor, en una tarjeta de Ajustes. Se guardan en preferencias.
-- **Textos** en `ReminderTexts`, para revisarlos; rotan por día.
+- **Textos** en `ReminderTexts`, para revisarlos; cada aviso, uno al azar.
 - **Programación**: una notificación por día para los próximos 30 días, se
   reprograma al abrir y en cada cambio. Modo inexacto. Permiso de Android 13
   al añadir o activar; sin permiso queda apagado.
