@@ -95,36 +95,36 @@ void main() {
     expect(day.first.loggedAt.hour, 14);
   });
 
-  test('yes/no: no registrado -> sí -> no -> no registrado', () async {
+  test('sí/no es un interruptor: hecho <-> no registrado', () async {
     final caca = byName('Caca');
     final id = caca.id!;
     expect(composer.draftLogs[id], isNull, reason: 'no registrado al empezar');
 
-    composer.cycleYesNo(caca);
-    expect(composer.draftLogs[id], 1, reason: 'sí');
-    composer.cycleYesNo(caca);
-    expect(composer.draftLogs[id], 0, reason: 'no es un registro');
-    composer.cycleYesNo(caca);
-    expect(
-      composer.draftLogs[id],
-      isNull,
-      reason: 'el tercer toque vuelve a no registrado',
-    );
+    composer.toggleDone(caca);
+    expect(composer.draftLogs[id], 1, reason: 'hecho');
+    composer.toggleDone(caca);
+    expect(composer.draftLogs[id], isNull, reason: 'no hay «no»: se desmarca');
 
-    // Guardar con un tracker "no" registrado: se guarda el cero.
-    composer.cycleYesNo(caca);
-    composer.cycleYesNo(caca);
-    expect(
-      await composer.save(),
-      ComposeResult.saved,
-      reason: '"no" registrado es contenido',
-    );
+    composer.toggleDone(caca);
+    expect(await composer.save(), ComposeResult.saved);
     final logs = (await entries.forDay(DateTime(2026, 12, 30))).first.logs;
-    expect(
-      logs.single.value,
-      0,
-      reason: 'cero registrado se conserva como cero',
-    );
+    expect(logs.single.value, 1);
+  });
+
+  test('cualquier valor se puede desmarcar', () {
+    final energia = byName('Energía').id!;
+    composer.toggleValue(energia, 3);
+    expect(composer.draftLogs[energia], 3);
+    composer.toggleValue(energia, 4);
+    expect(composer.draftLogs[energia], 4, reason: 'otro valor lo cambia');
+    composer.toggleValue(energia, 4);
+    expect(composer.draftLogs[energia], isNull, reason: 'el mismo lo quita');
+
+    final agua = byName('Agua').id!;
+    composer.bumpCounter(agua, 2);
+    composer.setTrackerValue(agua, null);
+    expect(composer.draftLogs[agua], isNull, reason: 'la ✕ del contador');
+    expect(composer.canSave, isFalse);
   });
 
   test('el cero de un contador no es "no registrado"', () async {
@@ -271,7 +271,9 @@ void main() {
     expect(saved.hasContent, isTrue);
     expect(trackerValueLabel(byName('Agua'), 3), '3 vasos');
     expect(trackerValueLabel(byName('Siesta'), 7.5), '7.5 h');
-    expect(trackerValueLabel(byName('Caca'), 0), 'no');
+    expect(trackerValueLabel(byName('Caca'), 1), 'hecho');
+    expect(trackerValueLabel(byName('Caca'), 0), 'no hecho',
+        reason: 'un «no» antiguo se lee como no hecho');
     expect(trackerValueLabel(byName('Energía'), 4), '4');
   });
 

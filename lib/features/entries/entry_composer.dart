@@ -103,19 +103,17 @@ class EntryComposer extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// yes/no: no registrado → sí → no → no registrado.
-  void cycleYesNo(Tracker tracker) {
+  /// Sí/no es un interruptor: hecho ↔ no registrado (no hay «no», spec).
+  void toggleDone(Tracker tracker) {
     final id = tracker.id ?? 0;
-    final current = _logs[id];
-    if (current == null) {
-      _logs[id] = 1;
-    } else if (current >= 0.5) {
-      _logs[id] = 0;
-    } else {
-      // Tercer toque: vuelve a "no registrado", que no es lo mismo que "no".
-      _logs.remove(id);
-    }
-    notifyListeners();
+    final done = (_logs[id] ?? 0) >= 0.5;
+    setTrackerValue(id, done ? null : 1);
+  }
+
+  /// Toca un valor (escala, valor rápido): lo elige, o lo quita si ya era el
+  /// elegido. Así cualquier tracker vuelve a «no registrado».
+  void toggleValue(int trackerId, double value) {
+    setTrackerValue(trackerId, _logs[trackerId] == value ? null : value);
   }
 
   /// Opciones: toca la opción [index] del [group]. Elegir otra del mismo

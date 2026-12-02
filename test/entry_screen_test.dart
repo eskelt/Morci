@@ -297,46 +297,49 @@ void main() {
     expect(find.text('1 tracker'), findsOneWidget);
   });
 
-  testWidgets('yes/no: no registrado -> sí -> no -> no registrado', (
+  testWidgets('sí/no: tocar la fila la marca y la resalta; otra vez, la '
+      'desmarca', (tester) async {
+    await open(tester);
+
+    final row = await reveal(tester, find.byKey(const ValueKey('log-3')));
+    expect(find.descendant(of: row, matching: find.text('No registrado')),
+        findsOneWidget);
+
+    await tester.tap(row);
+    await tester.pump();
+    expect(composer.draftLogs[3], 1);
+    expect(find.descendant(of: row, matching: find.text('hecho')),
+        findsOneWidget);
+    expect(find.descendant(of: row, matching: find.byIcon(Icons.check_circle)),
+        findsOneWidget);
+
+    await tester.tap(row);
+    await tester.pump();
+    expect(composer.draftLogs[3], isNull, reason: 'sin «no»: se desmarca');
+    expect(find.descendant(of: row, matching: find.text('No registrado')),
+        findsOneWidget);
+  });
+
+  testWidgets('escala, valor rápido y contador se pueden desmarcar', (
     tester,
   ) async {
     await open(tester);
 
-    final pill = await reveal(tester, find.byKey(const ValueKey('log-3')));
+    await tapKey(tester, 'scale-2-4');
+    expect(composer.draftLogs[2], 4);
+    await tapKey(tester, 'scale-2-4');
+    expect(composer.draftLogs[2], isNull, reason: 'otra vez el mismo: se quita');
 
-    expect(
-      find.descendant(of: pill, matching: find.text('Sí')),
-      findsOneWidget,
-      reason: 'empieza en no registrado',
-    );
+    await tapKey(tester, 'quick-8-2.0');
+    expect(composer.draftLogs[8], 2);
+    await tapKey(tester, 'quick-8-2.0');
+    expect(composer.draftLogs[8], isNull);
 
-    await tester.tap(pill);
-    await tester.pump();
-    expect(composer.draftLogs[3], 1);
-    expect(
-      find.descendant(of: pill, matching: find.text('Sí ✓')),
-      findsOneWidget,
-    );
-
-    await tester.tap(pill);
-    await tester.pump();
-    expect(composer.draftLogs[3], 0, reason: '"no" es un registro');
-    expect(
-      find.descendant(of: pill, matching: find.text('No')),
-      findsOneWidget,
-    );
-
-    await tester.tap(pill);
-    await tester.pump();
-    expect(
-      composer.draftLogs[3],
-      isNull,
-      reason: 'el tercer toque vuelve a no registrado',
-    );
-    expect(
-      find.descendant(of: pill, matching: find.text('Sí')),
-      findsOneWidget,
-    );
+    await tapKey(tester, 'inc-7');
+    expect(find.byKey(const ValueKey('clear-7')), findsOneWidget);
+    await tapKey(tester, 'clear-7');
+    expect(composer.draftLogs[7], isNull);
+    expect(find.byKey(const ValueKey('clear-7')), findsNothing);
   });
 
   testWidgets(
