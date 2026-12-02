@@ -88,8 +88,8 @@ Repo: https://github.com/eskelt/Morci (public)
   start empty each time.
 - A tracker applies on a day when: yes/no is done; counter > 0; scale,
   duration or options have any value.
-- Year in pixels: rows are months, columns are days 1..31, arrows change
-  year. Colored by mood (average) or by a chosen tracker: the tracker's color
+- Year in pixels: columns are months, rows are days 1..31 (so the year fills
+  the screen height), arrows change year. Colored by mood (average) or by a chosen tracker: the tracker's color
   where it applies (more intense for higher counter/scale/duration values),
   with its emoji in the legend (a pixel is too small for an emoji).
 - Archived trackers still count in the history.
@@ -98,12 +98,28 @@ Repo: https://github.com/eskelt/Morci (public)
   entrada a este día" opens the entry screen with that date. Editing reuses
   the entry screen in edit mode.
 
-### Stats (paid features in other apps)
-- Mood trend: week, month, year.
-- Per tracker: frequency, current and best streak, weekday distribution.
-- "What goes with a good day": average mood on days with vs without each tracker.
-  Only show it with at least 5 days on each side. Never claim causality.
-- Goals such as "3 times a week", with progress (phase 4). Gentle wording, no guilt.
+### Stats (phase 4)
+- A Semana / Mes / Año selector (last 7, 30 or 365 days, counting today)
+  drives the whole screen. Layout: mood trend, goals, "what goes with a good
+  day", then the trackers list. Tapping a tracker opens its detail.
+- Mood trend: a line drawn with CustomPainter (no chart library), one point
+  per day in Semana and Mes, one per week (Monday start) in Año. Days without
+  mood are gaps, never zero. Shows the period's average mood.
+- Per tracker: frequency "X días de los últimos N" and %, current and best
+  streak in days, and Monday-to-Sunday bars. Uses the calendar's "applies"
+  rule. Today not logged yet does not break the current streak.
+- "Qué acompaña a un buen día": average mood on days with vs without each
+  tracker, among days with mood in the period, sorted by the difference.
+  Fixed sentence "Esto muestra coincidencias, no causas". Fewer than 5 days
+  on either side: greyed out with "Faltan datos".
+- Goals: optional, one per tracker, "N veces por semana" (1..7) or "N veces
+  al mes" (1..31), counted in days where it applies; set in the tracker
+  editor. Progress "2 de 3 esta semana" in Stats (with a bar) and under the
+  tracker in Hoy. When met: "¡Meta de la semana cumplida! 🌱". Nothing
+  negative when missed; the next period starts from zero. Trackers with a
+  goal also show a streak of periods met (the current one never breaks it).
+- Data: migration v4 adds `goal_count` and `goal_period` to `trackers`
+  (NULL = no goal). Non-destructive, with its test.
 
 ### Also paid elsewhere
 - Several daily reminders (local notifications; handle Android 13 permission and

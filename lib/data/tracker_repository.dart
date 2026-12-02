@@ -201,6 +201,8 @@ class SqfliteTrackerRepository implements TrackerRepository {
     'options': jsonEncode(tracker.options),
     'sort_order': tracker.sortOrder,
     'archived': tracker.archived ? 1 : 0,
+    'goal_count': tracker.goal?.count,
+    'goal_period': tracker.goal?.period.name,
     'created_at': DateTime.now().toIso8601String(),
   };
 
@@ -226,6 +228,11 @@ class SqfliteTrackerRepository implements TrackerRepository {
           ],
           sortOrder: row['sort_order'] as int,
           archived: (row['archived'] as int) != 0,
+          goal: switch ((row['goal_count'], row['goal_period'])) {
+            (final int count, final String period) when count > 0 =>
+              TrackerGoal(count, GoalPeriod.values.byName(period)),
+            _ => null,
+          },
         ),
     ];
   }

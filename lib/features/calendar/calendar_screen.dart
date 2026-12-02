@@ -332,26 +332,50 @@ class _CalendarScreenState extends State<CalendarScreen> {
                 ],
       ),
       const SizedBox(height: 10),
+      // Meses en columnas y días en filas: el año llena el alto de la
+      // pantalla en vez de quedarse en una franja.
       LayoutBuilder(
         builder: (context, box) {
-          const labelW = 16.0;
-          final cell = ((box.maxWidth - labelW) / 31).floorToDouble();
+          const labelW = 20.0;
+          final cellW = ((box.maxWidth - labelW) / 12).floorToDouble();
+          final cellH = (cellW * 0.6).clamp(10.0, 18.0).floorToDouble();
+          final label = theme.textTheme.labelSmall?.copyWith(
+            color: MorciPalette.muted(scheme),
+          );
           return Column(
             children: [
-              for (var m = 1; m <= 12; m++)
+              Row(
+                children: [
+                  const SizedBox(width: labelW),
+                  for (var m = 1; m <= 12; m++)
+                    SizedBox(
+                      width: cellW,
+                      child: Text(
+                        spanishMonthInitial(m),
+                        textAlign: TextAlign.center,
+                        style: label,
+                      ),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 2),
+              for (var d = 1; d <= 31; d++)
                 Row(
                   children: [
                     SizedBox(
                       width: labelW,
-                      child: Text(
-                        spanishMonthInitial(m),
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: MorciPalette.muted(scheme),
-                        ),
-                      ),
+                      height: cellH,
+                      child:
+                          d == 1 || d % 5 == 0
+                              ? FittedBox(
+                                alignment: Alignment.centerLeft,
+                                fit: BoxFit.scaleDown,
+                                child: Text('$d', style: label),
+                              )
+                              : null,
                     ),
-                    for (var d = 1; d <= 31; d++)
-                      _pixelCell(m, d, cell, pixel, scheme),
+                    for (var m = 1; m <= 12; m++)
+                      _pixelCell(m, d, cellW, cellH, pixel, scheme),
                   ],
                 ),
             ],
@@ -364,12 +388,13 @@ class _CalendarScreenState extends State<CalendarScreen> {
   Widget _pixelCell(
     int month,
     int day,
-    double size,
+    double width,
+    double height,
     Color? Function(DateTime) pixel,
     ColorScheme scheme,
   ) {
     final days = DateTime(_year, month + 1, 0).day;
-    if (day > days) return SizedBox(width: size, height: size);
+    if (day > days) return SizedBox(width: width, height: height);
     final date = DateTime(_year, month, day);
     final future = date.isAfter(_today);
     final color = future ? null : pixel(date);
@@ -377,8 +402,8 @@ class _CalendarScreenState extends State<CalendarScreen> {
       key: ValueKey('pixel-${dayKey(date)}'),
       onTap: future ? null : () => _openDay(date),
       child: Container(
-        width: size,
-        height: size,
+        width: width,
+        height: height,
         padding: const EdgeInsets.all(1),
         child: DecoratedBox(
           decoration: BoxDecoration(

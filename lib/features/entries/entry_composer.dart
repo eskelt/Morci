@@ -5,6 +5,8 @@ import '../../data/models/tracker.dart';
 import '../../data/entry_repository.dart';
 import '../../data/tracker_repository.dart';
 import '../../data/tracker_sections.dart';
+import '../calendar/day_summary.dart';
+import '../stats/stats_logic.dart';
 
 /// Qué pasó al intentar guardar.
 enum ComposeResult { saved, futureDate, nothingToSave }
@@ -119,7 +121,37 @@ class EntryComposer extends ChangeNotifier {
     // Lo elegido de un tracker que se acaba de archivar no se guarda.
     _logs.removeWhere((id, _) => _trackerOf(id) == null);
     _today = await entries.forDay(startOfDay(_clock()));
+    await _loadGoals();
     notifyListeners();
+  }
+
+  /// Días cumplidos en el periodo en curso, por tracker con meta.
+  Map<int, int> _goalDone = const {};
+
+  /// Progreso de la meta de [trackerId] en la semana o el mes en curso;
+  /// `null` si no tiene meta.
+  int? goalProgress(int trackerId) => _goalDone[trackerId];
+
+  Future<void> _loadGoals() async {
+    final withGoal = [
+      for (final t in _trackers)
+        if (t.goal != null) t,
+    ];
+    if (withGoal.isEmpty) {
+      _goalDone = const {};
+      return;
+    }
+    final today = startOfDay(_clock());
+    final from = [
+      goalPeriodStart(GoalPeriod.week, today),
+      goalPeriodStart(GoalPeriod.month, today),
+    ].reduce((a, b) => a.isBefore(b) ? a : b);
+    final days = summarizeDays(await entries.inRange(from, today), {
+      for (final t in _trackers) t.id!: t,
+    });
+    _goalDone = {
+      for (final t in withGoal) t.id!: goalDone(t, t.goal!.period, days, today),
+    };
   }
 
   void selectMood(int level) {
@@ -249,16 +281,16 @@ class EntryComposer extends ChangeNotifier {
       return ComposeResult.futureDate;
     }
     final entry = MorciEntry(
-        id: _editingId,
-        date: _date,
-        loggedAt: draftDateTime,
-        mood: _mood,
-        note: _note.trim().isEmpty ? null : _note.trim(),
-        logs: [
-          for (final entry in _logs.entries)
-            TrackerLog(trackerId: entry.key, value: entry.value),
-        ],
-      );
+      id: _editingId,
+      date: _date,
+      loggedAt: draftDateTime,
+      mood: _mood,
+      note: _note.trim().isEmpty ? null : _note.trim(),
+      logs: [
+        for (final entry in _logs.entries)
+          TrackerLog(trackerId: entry.key, value: entry.value),
+      ],
+    );
     if (isEditing) {
       await entries.update(entry);
     } else {
@@ -274,6 +306,7 @@ class EntryComposer extends ChangeNotifier {
     _followClock();
     // La lista es la de hoy, aunque se haya guardado un día anterior.
     _today = await entries.forDay(startOfDay(_clock()));
+    await _loadGoals();
     notifyListeners();
     return ComposeResult.saved;
   }
@@ -281,6 +314,7 @@ class EntryComposer extends ChangeNotifier {
   Future<void> deleteEntry(int id) async {
     await entries.delete(id);
     _today = await entries.forDay(startOfDay(_clock()));
+    await _loadGoals();
     notifyListeners();
   }
 
