@@ -241,3 +241,39 @@ duración (Siesta) a los ejemplos para seguir probando esos tipos.
 - El arrastre se prueba en `dropTracker` (lógica pura); no hay test de gesto
   de arrastre en widgets.
 - `dart format` (estilo de Dart 3.7) se aplicó a los archivos tocados.
+
+## Fase 3 — calendario, filtros, año en píxeles y edición · ✅ completada
+
+Rama: `feat/phase-3`.
+
+### Hecho
+- **Sí/no como interruptor** (cambio de spec): tocar la fila la marca y la
+  resalta; otra vez, la desmarca. Ya no hay «no»; un 0 antiguo se lee como
+  no hecho. **Desmarcar cualquier valor**: tocar el valor elegido lo quita
+  (escala, valores rápidos, opciones) y contador y duración tienen ✕.
+- **Resumen por día** (`lib/features/calendar/day_summary.dart`, puro): mood
+  medio de las entradas con mood (cara redondeada), valores por tracker
+  (contador y duración suman, escala y sí/no el mayor, opciones la última),
+  `trackerApplies` (sí/no hecho, contador > 0, resto cualquier valor),
+  intensidad para el año y rejilla del mes con lunes primero.
+- **Calendario** (`calendar_screen.dart`): Mes / Año. Mes con flechas y
+  deslizar, sin pasar del mes actual; cada día con la cara del mood medio;
+  filtros por trackers activos (vacíos al abrir): los días que cumplen
+  CUALQUIERA muestran sus emojis, el resto se atenúa; futuros
+  deshabilitados. Año en píxeles (meses × días) por mood o por tracker, con
+  intensidad según el valor y el emoji en la leyenda.
+- **Hoja del día** (`day_sheet.dart`): entradas con hora, cara, trackers y
+  nota (también de archivados); editar, borrar con confirmación y «Añadir
+  entrada a este día».
+- **Edición**: `EntryComposer.startEditing` / `startOnDay`; «Guardar» hace
+  `update` de la misma entrada. Al editar, los trackers archivados con valor
+  en la entrada siguen visibles para no perderlo. `EntryScreen(standalone:)`
+  con barra de título y vuelta atrás al guardar.
+- Arreglo: el campo de nota no se vaciaba al guardar; ahora sigue al
+  borrador.
+
+### Tests (162, todos en verde)
+Nuevos: `day_summary_test` (media, agregación por tipo, filtros, intensidad,
+rejilla), `calendar_screen_test` (caras, navegación, filtros, futuros, hoja
+del día, editar, borrar, añadir, año por mood y por tracker), composer en
+modo edición y desmarcar en Hoy.

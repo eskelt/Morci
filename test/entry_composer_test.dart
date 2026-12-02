@@ -342,4 +342,71 @@ void main() {
       expect(live.date, DateTime(2026, 12, 30));
     });
   });
+
+  group('editar una entrada', () {
+    test('cargar, cambiar y guardar actualiza la misma entrada', () async {
+      composer.selectMood(2);
+      composer.toggleDone(byName('Caca'));
+      composer.setNote('antes');
+      await composer.save();
+      final original = (await entries.forDay(DateTime(2026, 12, 30))).single;
+
+      final editor = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => _now,
+      )..startEditing(original);
+      await editor.load();
+      expect(editor.isEditing, isTrue);
+      expect(editor.mood, 2);
+      expect(editor.note, 'antes');
+      expect(editor.draftLogs, {byName('Caca').id!: 1});
+
+      editor.selectMood(4);
+      editor.setNote('después');
+      expect(await editor.save(), ComposeResult.saved);
+
+      final after = await entries.forDay(DateTime(2026, 12, 30));
+      expect(after, hasLength(1), reason: 'actualiza, no crea otra');
+      expect(after.single.id, original.id);
+      expect(after.single.mood, 4);
+      expect(after.single.note, 'después');
+      expect(after.single.loggedAt, original.loggedAt, reason: 'la hora se queda');
+    });
+
+    test('lo registrado en un tracker archivado no se pierde al editar',
+        () async {
+      final caca = byName('Caca');
+      composer.toggleDone(caca);
+      composer.selectMood(3);
+      await composer.save();
+      await trackers.archive(caca.id!, true);
+      final original = (await entries.forDay(DateTime(2026, 12, 30))).single;
+
+      final editor = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => _now,
+      )..startEditing(original);
+      await editor.load();
+      expect(editor.activeTrackers.map((t) => t.name), contains('Caca'));
+      editor.selectMood(5);
+      await editor.save();
+      expect((await entries.forDay(DateTime(2026, 12, 30))).single.logs,
+          [TrackerLog(trackerId: caca.id!, value: 1)]);
+    });
+
+    test('añadir a un día pasado usa ese día', () async {
+      final editor = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => _now,
+      )..startOnDay(DateTime(2026, 12, 20));
+      await editor.load();
+      expect(editor.isEditing, isFalse);
+      editor.selectMood(3);
+      await editor.save();
+      expect(await entries.forDay(DateTime(2026, 12, 20)), hasLength(1));
+    });
+  });
 }
