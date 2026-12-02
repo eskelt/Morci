@@ -23,23 +23,53 @@ Repo: https://github.com/eskelt/Morci (public)
 - Logging a mood takes two taps: pick the face, save.
 - Future dates are not allowed.
 
-### Trackers
-- Types: yes/no (e.g. "Caca"), counter (glasses of water), scale 1-5 (energy),
-  duration (hours of sleep).
-- Name, emoji, color, group (Salud, Casa, Ocio...). Create, edit, reorder, archive.
-- Sensible examples on first launch, all editable.
+### Trackers (phase 2)
+- Types: yes/no, counter (free-text unit, e.g. "vasos"), scale 1-5, duration
+  (quick value chips plus fine +/- adjustment), and options.
+- Options type: one-tap labels instead of exact numbers. Up to 2 groups, up to
+  4 options per group. Each option is an emoji or a text, the user picks. One
+  choice per group, groups combine, and a group may stay unpicked. Example,
+  Sueño: {Bien, Regular, Mal} + {Temprano, Tarde} -> "Bien" + "Temprano" is
+  valid, "Bien" + "Regular" is not, "Bien" alone is valid.
 - "Not recorded" is different from "no" and from zero.
-- Phase 2 adds an "options" type: one-tap labels instead of exact numbers
-  (what mood-journal apps do, e.g. sleep: Bien / Regular / Mal). Options come
-  in exclusive groups: one choice per group, groups combine. Example for sleep:
-  {Bien, Regular, Mal} + {Temprano, Tarde} -> "Bien" and "Temprano" together
-  is valid, "Bien" and "Regular" is not. Which trackers use it and their
-  options are defined at the start of phase 2. Default trackers move from
-  duration to options where it fits. Duration stays available, with quick
-  value chips plus fine +/- adjustment.
+- A tracker has name, emoji, color and category. Create, edit, reorder,
+  archive, unarchive. No delete.
+- The type of a tracker cannot change once created; to change it, create a new
+  tracker (and archive the old one).
+- Archived trackers are hidden from Hoy and from filters. Their past logs stay
+  visible in the history (calendar, stats).
+- Color: fixed pastel palette that matches the theme.
+- Emoji picker: bundled list of ~300-400 common emojis with Spanish names and
+  synonyms, searchable in Spanish, plus a field to paste any emoji. No
+  network.
+- Default trackers on first launch, all editable:
+  - Salud: Sueño 😴 (options {Bien, Regular, Mal} + {Temprano, Tarde}),
+    Energía ⚡ (scale 1-5), Caca 💩 (yes/no), Gimnasio 🏋️ (yes/no),
+    Caminar 🚶 (yes/no).
+  - Ocio: Leer 📚 (yes/no).
+  Mood is not a tracker: it stays as the row of faces.
+
+### Categories (phase 2)
+- Categories organise sections (Hoy, tracker list) and filters. They carry no
+  other meaning.
+- Default: Salud and Ocio. The user can create, rename, reorder and delete
+  categories.
+- Renaming or deleting a category never changes its trackers or their logs:
+  trackers of a deleted category move to "Sin categoría", which always exists
+  and cannot be deleted.
+
+### Tracker management screen (phase 2)
+- Reached from an edit button next to the "Trackers" title in Hoy and from an
+  entry in Ajustes. No new navigation tab.
+- Lists trackers by category; archived ones in a separate collapsed section.
+- Reorder by dragging, within a category and across categories (dragging into
+  another category moves it there).
+
+### Data (phase 2)
 - Exception for phase 2 only: there are no users yet besides the developer,
-  so this change may drop existing tracker data. From then on, migrations are
-  never destructive.
+  so the migration may drop existing trackers and their logs and reseed the
+  defaults. Entries and moods are kept. From then on, migrations are never
+  destructive.
 
 ### Calendar
 - Monthly view, cells colored by average mood of the day.
@@ -53,7 +83,7 @@ Repo: https://github.com/eskelt/Morci (public)
 - Per tracker: frequency, current and best streak, weekday distribution.
 - "What goes with a good day": average mood on days with vs without each tracker.
   Only show it with at least 5 days on each side. Never claim causality.
-- Goals such as "3 times a week", with progress. Gentle wording, no guilt.
+- Goals such as "3 times a week", with progress (phase 4). Gentle wording, no guilt.
 
 ### Also paid elsewhere
 - Several daily reminders (local notifications; handle Android 13 permission and
