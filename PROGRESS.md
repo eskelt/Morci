@@ -168,3 +168,18 @@ Rama: `fix/phase-1-bugs`.
   #C3DD9E, #8DC99B (SPEC actualizado).
 - Ajustes: las cards tienen 6 px de margen vertical (`cardTheme`), y los
   botones de tema no muestran el check y no saltan de línea.
+
+## Arreglos: datos, idioma y hora del borrador
+
+Rama: `fix/db-error-locale`.
+- Si la base de datos no abre, ya no se arranca en memoria (lo registrado se
+  perdía al cerrar sin avisar): `StorageErrorApp` explica el error, muestra el
+  detalle y ofrece «Reintentar».
+- `flutter_localizations` con `locale: es`: los selectores de fecha y hora
+  salen en español. Obliga a fijar `intl` en 0.19.0 (lo fija el SDK).
+- El borrador fijaba la fecha y hora al crearse y no se renovaban: una entrada
+  guardada horas después llevaba la hora vieja, y con la app abierta de un día
+  a otro se grababa en el día anterior. Ahora, si no se editaron a mano, se
+  toma el momento de guardar; tras guardar vuelven a «ahora», y al volver a la
+  app (`resumed`) se refrescan. La lista «Hoy» es siempre la de hoy.
+- Pendiente para la fase 3: editar entradas (hoy sólo se pueden borrar).

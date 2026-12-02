@@ -34,6 +34,10 @@ class EntryComposer extends ChangeNotifier {
   int? _mood;
   String _note = '';
   String? _lastError;
+
+  /// Si la fecha o la hora se tocaron a mano. Si no, la entrada se graba con
+  /// el momento de guardar: la app puede llevar horas (o días) abierta.
+  bool _whenEdited = false;
   final Map<int, double> _logs = <int, double>{};
   List<Tracker> _trackers = <Tracker>[];
   List<MorciEntry> _today = <MorciEntry>[];
@@ -71,8 +75,17 @@ class EntryComposer extends ChangeNotifier {
         _time.minute,
       );
 
+  /// Vuelve a "ahora" salvo que la fecha u hora se hayan editado.
+  void _followClock() {
+    if (_whenEdited) return;
+    final now = _clock();
+    _date = startOfDay(now);
+    _time = TimeOfDay(hour: now.hour, minute: now.minute);
+  }
+
   /// Se carga la lista de trackers y lo registrado hoy.
   Future<void> load() async {
+    _followClock();
     await trackers.ensureSeeded();
     _trackers = await trackers.active();
     _today = await entries.forDay(startOfDay(_clock()));
@@ -150,6 +163,7 @@ class EntryComposer extends ChangeNotifier {
       return false;
     }
     _date = day;
+    _whenEdited = true;
     _lastError = null;
     notifyListeners();
     return true;
@@ -165,6 +179,7 @@ class EntryComposer extends ChangeNotifier {
       return false;
     }
     _time = time;
+    _whenEdited = true;
     _lastError = null;
     notifyListeners();
     return true;
@@ -177,12 +192,13 @@ class EntryComposer extends ChangeNotifier {
       notifyListeners();
       return ComposeResult.nothingToSave;
     }
+    _followClock();
     if (draftDateTime.isAfter(_clock())) {
       _lastError = 'No se puede registrar un día futuro.';
       notifyListeners();
       return ComposeResult.futureDate;
     }
-    final saved = await entries.save(MorciEntry(
+    await entries.save(MorciEntry(
       date: _date,
       loggedAt: draftDateTime,
       mood: _mood,
@@ -196,7 +212,11 @@ class EntryComposer extends ChangeNotifier {
     _note = '';
     _logs.clear();
     _lastError = null;
-    _today = await entries.forDay(startOfDay(saved.loggedAt));
+    // La siguiente entrada vuelve a tomar la fecha y hora de cuando se guarde.
+    _whenEdited = false;
+    _followClock();
+    // La lista es la de hoy, aunque se haya guardado un día anterior.
+    _today = await entries.forDay(startOfDay(_clock()));
     notifyListeners();
     return ComposeResult.saved;
   }
