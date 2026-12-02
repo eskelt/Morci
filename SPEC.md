@@ -29,6 +29,17 @@ Repo: https://github.com/eskelt/Morci (public)
 - Name, emoji, color, group (Salud, Casa, Ocio...). Create, edit, reorder, archive.
 - Sensible examples on first launch, all editable.
 - "Not recorded" is different from "no" and from zero.
+- Phase 2 adds an "options" type: one-tap labels instead of exact numbers
+  (what mood-journal apps do, e.g. sleep: Bien / Regular / Mal). Options come
+  in exclusive groups: one choice per group, groups combine. Example for sleep:
+  {Bien, Regular, Mal} + {Temprano, Tarde} -> "Bien" and "Temprano" together
+  is valid, "Bien" and "Regular" is not. Which trackers use it and their
+  options are defined at the start of phase 2. Default trackers move from
+  duration to options where it fits. Duration stays available, with quick
+  value chips plus fine +/- adjustment.
+- Exception for phase 2 only: there are no users yet besides the developer,
+  so this change may drop existing tracker data. From then on, migrations are
+  never destructive.
 
 ### Calendar
 - Monthly view, cells colored by average mood of the day.
