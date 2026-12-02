@@ -206,6 +206,45 @@ void main() {
     },
   );
 
+  test('v3 -> v4 añade las metas y conserva trackers y registros', () async {
+    final v3 = await openAt(3);
+    final trackerId = await v3.insert('trackers', {
+      'name': 'Gimnasio',
+      'emoji': '🏋️',
+      'color': 0x8FA68A,
+      'type': 'yesNo',
+      'created_at': '2026-12-30T09:00:00.000',
+    });
+    final entryId = await v3.insert('entries', {
+      'date': '2026-12-30',
+      'logged_at': '2026-12-30T19:00:00.000',
+      'mood': 4,
+      'note': 'buen día',
+      'created_at': '2026-12-30T19:00:00.000',
+      'updated_at': '2026-12-30T19:00:00.000',
+    });
+    await v3.insert('entry_logs', {
+      'entry_id': entryId,
+      'tracker_id': trackerId,
+      'value': 1,
+    });
+    await v3.close();
+
+    final v4 = await openAt(4);
+    expect(await v4.getVersion(), 4);
+    expect(
+      await columnNames(v4, 'trackers'),
+      containsAll(['goal_count', 'goal_period']),
+    );
+    final tracker = (await v4.query('trackers')).single;
+    expect(tracker['name'], 'Gimnasio');
+    expect(tracker['goal_count'], isNull);
+    expect(tracker['goal_period'], isNull);
+    expect((await v4.query('entries')).single['note'], 'buen día');
+    expect((await v4.query('entry_logs')).single['value'], 1);
+    await v4.close();
+  });
+
   test('v3: borrar una categoría deja sus trackers sin categoría', () async {
     final db = await openAt();
     final categoryId = await db.insert('categories', {

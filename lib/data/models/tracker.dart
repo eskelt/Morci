@@ -31,6 +31,29 @@ String trackerTypeLabel(TrackerType type) => switch (type) {
 const int maxOptionGroups = 2;
 const int maxOptionsPerGroup = 4;
 
+/// Periodo de una meta. Las semanas empiezan en lunes.
+enum GoalPeriod { week, month }
+
+/// Meta amable: [count] días que cuenta el tracker por [period].
+class TrackerGoal {
+  const TrackerGoal(this.count, this.period);
+
+  final int count;
+  final GoalPeriod period;
+
+  /// «3 veces por semana».
+  String get label =>
+      '$count ${count == 1 ? 'vez' : 'veces'} '
+      '${period == GoalPeriod.week ? 'por semana' : 'al mes'}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is TrackerGoal && other.count == count && other.period == period;
+
+  @override
+  int get hashCode => Object.hash(count, period);
+}
+
 /// Un tracker: nombre, emoji, color, tipo y categoría.
 class Tracker {
   const Tracker({
@@ -44,6 +67,7 @@ class Tracker {
     this.options = const <List<String>>[],
     this.sortOrder = 0,
     this.archived = false,
+    this.goal,
   });
 
   final int? id;
@@ -66,7 +90,10 @@ class Tracker {
   final int sortOrder;
   final bool archived;
 
-  /// [categoryId] se pasa envuelto para poder ponerlo a `null`
+  /// Meta opcional (fase 4); `null` sin meta.
+  final TrackerGoal? goal;
+
+  /// [categoryId] y [goal] se pasan envueltos para poder ponerlo a `null`
   /// (mover a «Sin categoría»).
   Tracker copyWith({
     int? id,
@@ -79,6 +106,7 @@ class Tracker {
     List<List<String>>? options,
     int? sortOrder,
     bool? archived,
+    TrackerGoal? Function()? goal,
   }) => Tracker(
     id: id ?? this.id,
     name: name ?? this.name,
@@ -90,6 +118,7 @@ class Tracker {
     options: options ?? this.options,
     sortOrder: sortOrder ?? this.sortOrder,
     archived: archived ?? this.archived,
+    goal: goal != null ? goal() : this.goal,
   );
 
   @override

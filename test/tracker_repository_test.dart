@@ -61,6 +61,31 @@ void main() {
       );
     });
 
+    test('la meta se guarda, se cambia y se quita', () async {
+      final saved = await trackers.save(
+        const Tracker(
+          name: 'Gimnasio',
+          emoji: '🏋️',
+          color: 0xFF8FA68A,
+          type: TrackerType.yesNo,
+          goal: TrackerGoal(3, GoalPeriod.week),
+        ),
+      );
+      expect(
+        (await trackers.all()).single.goal,
+        const TrackerGoal(3, GoalPeriod.week),
+      );
+      await trackers.save(
+        saved.copyWith(goal: () => const TrackerGoal(10, GoalPeriod.month)),
+      );
+      expect(
+        (await trackers.all()).single.goal,
+        const TrackerGoal(10, GoalPeriod.month),
+      );
+      await trackers.save(saved.copyWith(goal: () => null));
+      expect((await trackers.all()).single.goal, isNull);
+    });
+
     test('las opciones se guardan y se leen igual', () async {
       await trackers.ensureSeeded();
       final sueno = (await trackers.active()).firstWhere(

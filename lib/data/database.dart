@@ -14,7 +14,7 @@ class MorciDatabase {
   MorciDatabase._();
 
   /// Versión del esquema con el que se construye la app.
-  static const int latestVersion = 3;
+  static const int latestVersion = 4;
 
   /// Abre (o crea) la base de datos. [version] sirve en los tests para abrir
   /// una base antigua y comprobar la migración; [factory] permite la FFI.
@@ -108,6 +108,10 @@ class MorciDatabase {
         );
       case 3:
         await _migrateToV3(txn);
+      // v3 -> v4: metas. Sólo añade columnas; NULL = sin meta.
+      case 4:
+        await txn.execute('ALTER TABLE trackers ADD COLUMN goal_count INTEGER');
+        await txn.execute('ALTER TABLE trackers ADD COLUMN goal_period TEXT');
     }
   }
 
