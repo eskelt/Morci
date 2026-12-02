@@ -25,6 +25,15 @@ class ReminderTexts {
     'Hola amiguitos de YouTube',
     'Hoy yo seré la luz que te guíe',
     'Ánimo',
+    'Jódete! ✊',
+    'Sonríe 😄',
+    "Esta es la validación que necesitas",
+    "Lo estás haciendo genial!",
+    "Sigue así!",
+    "You're the bestest",
+    "I love you ❤️",
+    "ImíTaMe DiEgO ImItAmEeEeEeE",
+    "Mimimimimimimimimimimimi"
   ];
 
   /// Nombre del canal en los ajustes de notificaciones de Android.
