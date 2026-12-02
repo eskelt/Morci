@@ -33,7 +33,8 @@ class ReminderTexts {
     "You're the bestest",
     "I love you ❤️",
     "ImíTaMe DiEgO ImItAmEeEeEeE",
-    "Mimimimimimimimimimimimi"
+    "Mimimimimimimimimimimimi",
+    "Calladita"
   ];
 
   /// Nombre del canal en los ajustes de notificaciones de Android.
