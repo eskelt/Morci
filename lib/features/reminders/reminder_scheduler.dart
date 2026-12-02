@@ -54,7 +54,7 @@ class LocalNotificationsScheduler implements ReminderScheduler {
     final plugin = FlutterLocalNotificationsPlugin();
     await plugin.initialize(
       const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        android: AndroidInitializationSettings('ic_stat_morci'),
       ),
       onDidReceiveNotificationResponse: (_) => onTap(),
     );
