@@ -18,6 +18,8 @@ import 'package:morci/features/update/update_coordinator.dart';
 import 'package:morci/features/update/update_controller.dart';
 import 'package:morci/features/update/version_source.dart';
 
+import 'support/test_trackers.dart';
+
 /// El "ahora" del borrador, fijo: los días futuros se prueban de verdad.
 class TestClock {
   DateTime now = DateTime(2026, 11, 25, 10, 0);
@@ -58,9 +60,10 @@ void main() {
   late TestClock clock;
   late EntryComposer composer;
 
-  setUp(() {
+  setUp(() async {
     entries = InMemoryEntryRepository();
     trackers = InMemoryTrackerRepository();
+    await seedWithExtras(trackers);
     clock = TestClock();
     composer = EntryComposer(
       entries: entries,
@@ -75,11 +78,9 @@ void main() {
     tester.view.devicePixelRatio = 3.0;
     addTearDown(tester.view.reset);
 
-    await tester.pumpWidget(await buildApp(
-      entries: entries,
-      trackers: trackers,
-      composer: composer,
-    ));
+    await tester.pumpWidget(
+      await buildApp(entries: entries, trackers: trackers, composer: composer),
+    );
     await tester.pumpAndSettle();
   }
 
@@ -107,9 +108,10 @@ void main() {
         if (rect.top >= viewport.top && rect.bottom <= viewport.bottom) {
           return target;
         }
-        final dy = rect.bottom > viewport.bottom
-            ? viewport.bottom - rect.bottom
-            : viewport.top - rect.top;
+        final dy =
+            rect.bottom > viewport.bottom
+                ? viewport.bottom - rect.bottom
+                : viewport.top - rect.top;
         await tester.drag(scrollable, Offset(0, dy));
         await tester.pumpAndSettle();
         continue;
@@ -144,62 +146,92 @@ void main() {
     await tester.pumpAndSettle();
   }
 
-  testWidgets('la pantalla arranca con las cinco caras, los grupos y los ejemplos',
-      (tester) async {
-    await open(tester);
+  testWidgets(
+    'la pantalla arranca con las cinco caras, los grupos y los ejemplos',
+    (tester) async {
+      await open(tester);
 
-    for (final level in [1, 2, 3, 4, 5]) {
-      expect(find.byKey(ValueKey('face-$level')), findsOneWidget,
-          reason: 'la cara $level está en la pantalla');
-    }
-    expect(find.textContaining('dos toques'), findsOneWidget);
-    expect(find.textContaining('Hoy'), findsOneWidget);
-    expect(find.textContaining('25 de noviembre de 2026'), findsOneWidget);
-    expect(find.text('10:00'), findsOneWidget);
-
-    // Todo empieza en "no registrado", y hoy está vacío.
-    expect(find.text('Todavía no hay nada registrado hoy.'), findsOneWidget);
-    expect(await entries.count(), 0, reason: 'nada registrado al abrir');
-
-    // Trackers sembrados: grupos y ejemplos, todos en la pantalla.
-    for (final group in ['Salud', 'Ocio', 'Casa']) {
-      await reveal(tester, find.text(group));
-      expect(find.text(group), findsOneWidget, reason: 'el grupo $group se ve');
-    }
-    const seeded = <int, String>{
-      1: 'Caca', 2: 'Agua', 3: 'Sueño', 4: 'Energía', 5: 'Caminar', 6: 'Leer',
-      7: 'Domino', 8: 'Ordenar',
-    };
-    for (final entry in seeded.entries) {
-      final row = find.byKey(ValueKey('row-${entry.key}'));
-      await reveal(tester, row);
-      expect(find.descendant(of: row, matching: find.text(entry.value)),
+      for (final level in [1, 2, 3, 4, 5]) {
+        expect(
+          find.byKey(ValueKey('face-$level')),
           findsOneWidget,
-          reason: 'el tracker ${entry.value} está sembrado');
-      expect(find.descendant(of: row, matching: find.text('No registrado')),
+          reason: 'la cara $level está en la pantalla',
+        );
+      }
+      expect(find.textContaining('dos toques'), findsOneWidget);
+      expect(find.textContaining('Hoy'), findsOneWidget);
+      expect(find.textContaining('25 de noviembre de 2026'), findsOneWidget);
+      expect(find.text('10:00'), findsOneWidget);
+
+      // Todo empieza en "no registrado", y hoy está vacío.
+      expect(find.text('Todavía no hay nada registrado hoy.'), findsOneWidget);
+      expect(await entries.count(), 0, reason: 'nada registrado al abrir');
+
+      // Trackers sembrados: grupos y ejemplos, todos en la pantalla.
+      for (final group in ['Salud', 'Ocio']) {
+        await reveal(tester, find.text(group));
+        expect(
+          find.text(group),
           findsOneWidget,
-          reason: 'la fila ${entry.value} empieza en "no registrado"');
-    }
+          reason: 'el grupo $group se ve',
+        );
+      }
+      const seeded = <int, String>{
+        1: 'Sueño',
+        2: 'Energía',
+        3: 'Caca',
+        4: 'Gimnasio',
+        5: 'Caminar',
+        6: 'Leer',
+        7: 'Agua',
+        8: 'Siesta',
+      };
+      for (final entry in seeded.entries) {
+        final row = find.byKey(ValueKey('row-${entry.key}'));
+        await reveal(tester, row);
+        expect(
+          find.descendant(of: row, matching: find.text(entry.value)),
+          findsOneWidget,
+          reason: 'el tracker ${entry.value} está sembrado',
+        );
+        expect(
+          find.descendant(of: row, matching: find.text('No registrado')),
+          findsOneWidget,
+          reason: 'la fila ${entry.value} empieza en "no registrado"',
+        );
+      }
 
-    await reveal(tester, find.byKey(const ValueKey('note-field')));
-    expect(find.text('Nota (opcional)'), findsOneWidget);
-  });
+      await reveal(tester, find.byKey(const ValueKey('note-field')));
+      expect(find.text('Nota (opcional)'), findsOneWidget);
+    },
+  );
 
-  testWidgets('la cara se elige con el primer toque y se marca', (tester) async {
+  testWidgets('la cara se elige con el primer toque y se marca', (
+    tester,
+  ) async {
     await open(tester);
 
     await tapKey(tester, 'face-3');
 
     expect(composer.mood, 3);
-    expect(tester.widget<MoodFace>(find.byKey(const ValueKey('face-3'))).selected,
-        isTrue);
-    expect(tester.widget<MoodFace>(find.byKey(const ValueKey('face-4'))).selected,
-        isFalse);
-    expect(tester.getSemantics(find.byKey(const ValueKey('face-3'))),
-        containsSemantics(label: 'Normal'),
-        reason: 'la cara se nombra en español');
-    expect(find.textContaining('Guardado ✓'), findsNothing,
-        reason: 'la cara sola no guarda: son dos toques');
+    expect(
+      tester.widget<MoodFace>(find.byKey(const ValueKey('face-3'))).selected,
+      isTrue,
+    );
+    expect(
+      tester.widget<MoodFace>(find.byKey(const ValueKey('face-4'))).selected,
+      isFalse,
+    );
+    expect(
+      tester.getSemantics(find.byKey(const ValueKey('face-3'))),
+      containsSemantics(label: 'Normal'),
+      reason: 'la cara se nombra en español',
+    );
+    expect(
+      find.textContaining('Guardado ✓'),
+      findsNothing,
+      reason: 'la cara sola no guarda: son dos toques',
+    );
     expect(await entries.count(), 0);
 
     await reveal(tester, find.text('Todavía no hay nada registrado hoy.'));
@@ -216,13 +248,20 @@ void main() {
     expect(await entries.count(), 1);
     final saved = (await entries.forDay(DateTime(2026, 11, 25))).first;
     expect(saved.mood, 4);
-    expect(saved.loggedAt, DateTime(2026, 11, 25, 10, 0),
-        reason: 'la fecha y la hora se guardan solas');
+    expect(
+      saved.loggedAt,
+      DateTime(2026, 11, 25, 10, 0),
+      reason: 'la fecha y la hora se guardan solas',
+    );
 
     await clearToast(tester);
     await revealText(tester, 'Hoy: 1 entrada');
     expect(find.text('Hoy: 1 entrada'), findsOneWidget);
-    expect(find.text('10:00'), findsWidgets, reason: 'la hora registrada se ve');
+    expect(
+      find.text('10:00'),
+      findsWidgets,
+      reason: 'la hora registrada se ve',
+    );
     expect(find.text('sin trackers'), findsOneWidget);
 
     // El borrador se limpia: la cara queda desmarcada para la siguiente.
@@ -243,14 +282,14 @@ void main() {
   testWidgets('un tracker solo se guarda sin cara', (tester) async {
     await open(tester);
 
-    await tapKey(tester, 'inc-2');
+    await tapKey(tester, 'inc-7');
     expect(find.text('1 vasos'), findsOneWidget);
 
     await save(tester);
     expect(find.text('Guardado ✓'), findsOneWidget);
     final saved = (await entries.forDay(DateTime(2026, 11, 25))).first;
     expect(saved.mood, isNull, reason: 'el mood es opcional');
-    expect(saved.logs, [TrackerLog(trackerId: 2, value: 1)]);
+    expect(saved.logs, [TrackerLog(trackerId: 7, value: 1)]);
 
     await clearToast(tester);
     await revealText(tester, 'Hoy: 1 entrada');
@@ -258,86 +297,159 @@ void main() {
     expect(find.text('1 tracker'), findsOneWidget);
   });
 
-  testWidgets('yes/no: no registrado -> sí -> no -> no registrado',
-      (tester) async {
+  testWidgets('yes/no: no registrado -> sí -> no -> no registrado', (
+    tester,
+  ) async {
     await open(tester);
 
-    final pill = await reveal(tester, find.byKey(const ValueKey('log-1')));
+    final pill = await reveal(tester, find.byKey(const ValueKey('log-3')));
 
-    expect(find.descendant(of: pill, matching: find.text('Sí')), findsOneWidget,
-        reason: 'empieza en no registrado');
-
-    await tester.tap(pill);
-    await tester.pump();
-    expect(composer.draftLogs[1], 1);
-    expect(find.descendant(of: pill, matching: find.text('Sí ✓')), findsOneWidget);
+    expect(
+      find.descendant(of: pill, matching: find.text('Sí')),
+      findsOneWidget,
+      reason: 'empieza en no registrado',
+    );
 
     await tester.tap(pill);
     await tester.pump();
-    expect(composer.draftLogs[1], 0, reason: '"no" es un registro');
-    expect(find.descendant(of: pill, matching: find.text('No')), findsOneWidget);
+    expect(composer.draftLogs[3], 1);
+    expect(
+      find.descendant(of: pill, matching: find.text('Sí ✓')),
+      findsOneWidget,
+    );
 
     await tester.tap(pill);
     await tester.pump();
-    expect(composer.draftLogs[1], isNull,
-        reason: 'el tercer toque vuelve a no registrado');
-    expect(find.descendant(of: pill, matching: find.text('Sí')), findsOneWidget);
+    expect(composer.draftLogs[3], 0, reason: '"no" es un registro');
+    expect(
+      find.descendant(of: pill, matching: find.text('No')),
+      findsOneWidget,
+    );
+
+    await tester.tap(pill);
+    await tester.pump();
+    expect(
+      composer.draftLogs[3],
+      isNull,
+      reason: 'el tercer toque vuelve a no registrado',
+    );
+    expect(
+      find.descendant(of: pill, matching: find.text('Sí')),
+      findsOneWidget,
+    );
   });
 
-  testWidgets('el cero de un contador se ve como cero, no como "No registrado"',
-      (tester) async {
-    await open(tester);
+  testWidgets(
+    'el cero de un contador se ve como cero, no como "No registrado"',
+    (tester) async {
+      await open(tester);
 
-    await tapKey(tester, 'dec-2');
+      await tapKey(tester, 'dec-7');
 
-    expect(composer.draftLogs[2], 0);
-    expect(find.text('0 vasos'), findsOneWidget);
+      expect(composer.draftLogs[7], 0);
+      expect(find.text('0 vasos'), findsOneWidget);
 
-    await save(tester);
-    expect(find.text('Guardado ✓'), findsOneWidget);
-    final saved = (await entries.forDay(DateTime(2026, 11, 25))).first;
-    expect(saved.logs.single.value, 0, reason: 'el cero registrado se guarda');
-    await clearToast(tester);
-  });
+      await save(tester);
+      expect(find.text('Guardado ✓'), findsOneWidget);
+      final saved = (await entries.forDay(DateTime(2026, 11, 25))).first;
+      expect(
+        saved.logs.single.value,
+        0,
+        reason: 'el cero registrado se guarda',
+      );
+      await clearToast(tester);
+    },
+  );
 
   testWidgets('la escala 1..5 se elige tocando los puntos', (tester) async {
     await open(tester);
 
-    await reveal(tester, find.byKey(const ValueKey('scale-4-3')));
+    await reveal(tester, find.byKey(const ValueKey('scale-2-3')));
     for (var i = 1; i <= 5; i++) {
-      final size = tester.getSize(find.byKey(ValueKey('scale-4-$i')));
-      expect(size.height, greaterThanOrEqualTo(48),
-          reason: 'área táctil mínima de Android: 48 dp');
+      final size = tester.getSize(find.byKey(ValueKey('scale-2-$i')));
+      expect(
+        size.height,
+        greaterThanOrEqualTo(48),
+        reason: 'área táctil mínima de Android: 48 dp',
+      );
       expect(size.width, greaterThanOrEqualTo(48));
     }
 
-    await tapKey(tester, 'scale-4-3');
-    expect(composer.draftLogs[4], 3);
+    await tapKey(tester, 'scale-2-3');
+    expect(composer.draftLogs[2], 3);
 
-    await tapKey(tester, 'scale-4-5');
-    expect(composer.draftLogs[4], 5, reason: 'un toque cambia el valor');
+    await tapKey(tester, 'scale-2-5');
+    expect(composer.draftLogs[2], 5, reason: 'un toque cambia el valor');
 
     await save(tester);
-    expect((await entries.forDay(DateTime(2026, 11, 25))).first.logs.single.value,
-        5);
+    expect(
+      (await entries.forDay(DateTime(2026, 11, 25))).first.logs.single.value,
+      5,
+    );
     await clearToast(tester);
   });
 
-  testWidgets('la duración se suma en pasos de media hora y de una hora',
-      (tester) async {
+  testWidgets(
+    'la duración: valores rápidos de un toque y ajuste de media hora',
+    (tester) async {
+      await open(tester);
+
+      await tapKey(tester, 'quick-8-8.0');
+      expect(composer.draftLogs[8], 8, reason: 'un toque: 8 h');
+
+      await tapKey(tester, 'dec-8');
+      expect(composer.draftLogs[8], 7.5);
+
+      await tapKey(tester, 'inc-8');
+      await tapKey(tester, 'inc-8');
+      expect(composer.draftLogs[8], 8.5);
+      final row = find.byKey(const ValueKey('row-8'));
+      expect(
+        find.descendant(of: row, matching: find.text('8.5 h')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('opciones: una por grupo, los grupos se combinan', (
+    tester,
+  ) async {
     await open(tester);
 
-    await tapKey(tester, 'inc-3');
-    expect(composer.draftLogs[3], 0.5);
-    expect(find.text('0.5 h'), findsOneWidget);
+    await tapKey(tester, 'option-1-0-0'); // Bien
+    await tapKey(tester, 'option-1-1-0'); // Temprano
+    final row = find.byKey(const ValueKey('row-1'));
+    expect(
+      find.descendant(of: row, matching: find.text('Bien · Temprano')),
+      findsOneWidget,
+    );
 
-    await tapKey(tester, 'inc1-3');
-    expect(composer.draftLogs[3], 1.5);
-    expect(find.text('1.5 h'), findsOneWidget);
+    await tapKey(tester, 'option-1-0-1'); // Regular sustituye a Bien
+    expect(
+      find.descendant(of: row, matching: find.text('Regular · Temprano')),
+      findsOneWidget,
+    );
 
-    await tapKey(tester, 'dec-3');
-    expect(composer.draftLogs[3], 1.0);
-    expect(find.text('1 h'), findsOneWidget);
+    await tapKey(tester, 'option-1-1-0'); // quitar Temprano
+    expect(
+      find.descendant(of: row, matching: find.text('Regular')),
+      findsWidgets,
+    );
+
+    await save(tester);
+    final saved = (await entries.forDay(DateTime(2026, 11, 25))).first;
+    expect(
+      saved.logs.single,
+      TrackerLog(trackerId: 1, value: const OptionChoice(2, 0).encode()),
+    );
+    await clearToast(tester);
+  });
+
+  testWidgets('el lápiz de Trackers abre la gestión', (tester) async {
+    await open(tester);
+    await tapKey(tester, 'edit-trackers');
+    await tester.pumpAndSettle();
+    expect(find.text('Nuevo tracker'), findsOneWidget);
   });
 
   testWidgets('la nota es opcional y se guarda con la entrada', (tester) async {
@@ -354,18 +466,25 @@ void main() {
     await clearToast(tester);
     await revealText(tester, 'Hoy: 1 entrada');
     expect(find.text('Hoy: 1 entrada'), findsOneWidget);
-    expect(find.text('tarde tranquila'), findsOneWidget,
-        reason: 'la nota se ve en la lista de hoy');
+    expect(
+      find.text('tarde tranquila'),
+      findsOneWidget,
+      reason: 'la nota se ve en la lista de hoy',
+    );
   });
 
-  testWidgets('la fecha se edita con el selector, y un día futuro se rechaza',
-      (tester) async {
+  testWidgets('la fecha se edita con el selector, y un día futuro se rechaza', (
+    tester,
+  ) async {
     await open(tester);
 
     await tester.tap(find.byKey(const ValueKey('date-button')));
     await tester.pumpAndSettle();
-    expect(find.byType(DatePickerDialog), findsOneWidget,
-        reason: 'la fecha es editable con el selector');
+    expect(
+      find.byType(DatePickerDialog),
+      findsOneWidget,
+      reason: 'la fecha es editable con el selector',
+    );
 
     // Ayer (24 de noviembre) sí se puede: la fecha cambia.
     await tester.tap(find.text('24'));
@@ -390,8 +509,9 @@ void main() {
     expect(await entries.count(), 0);
   });
 
-  testWidgets('la hora se edita con el selector, y una hora futura se rechaza',
-      (tester) async {
+  testWidgets('la hora se edita con el selector, y una hora futura se rechaza', (
+    tester,
+  ) async {
     await open(tester);
 
     await tester.tap(find.byKey(const ValueKey('time-button')));
@@ -408,8 +528,9 @@ void main() {
     expect(composer.draftDateTime, DateTime(2026, 11, 25, 9, 30));
   });
 
-  testWidgets('lo registrado hoy se ve con su hora, y se puede borrar',
-      (tester) async {
+  testWidgets('lo registrado hoy se ve con su hora, y se puede borrar', (
+    tester,
+  ) async {
     await open(tester);
 
     await tapKey(tester, 'face-2');
@@ -431,27 +552,30 @@ void main() {
   });
 
   testWidgets(
-      'varias entradas el mismo día se listan de la más reciente a la más antigua',
-      (tester) async {
-    await open(tester);
+    'varias entradas el mismo día se listan de la más reciente a la más antigua',
+    (tester) async {
+      await open(tester);
 
-    await tapKey(tester, 'face-3');
-    await save(tester);
-    await clearToast(tester);
+      await tapKey(tester, 'face-3');
+      await save(tester);
+      await clearToast(tester);
 
-    composer.setTime(const TimeOfDay(hour: 9, minute: 0));
-    composer.selectMood(5);
-    await save(tester);
-    await clearToast(tester);
+      composer.setTime(const TimeOfDay(hour: 9, minute: 0));
+      composer.selectMood(5);
+      await save(tester);
+      await clearToast(tester);
 
-    await revealText(tester, 'Hoy: 2 entradas');
-    expect(find.text('Hoy: 2 entradas'), findsOneWidget);
-    expect(composer.todayEntries.map((e) => e.loggedAt.hour), [10, 9]);
-    expect(find.text('10:00'), findsWidgets);
-    expect(find.text('09:00'), findsWidgets);
-  });
+      await revealText(tester, 'Hoy: 2 entradas');
+      expect(find.text('Hoy: 2 entradas'), findsOneWidget);
+      expect(composer.todayEntries.map((e) => e.loggedAt.hour), [10, 9]);
+      expect(find.text('10:00'), findsWidgets);
+      expect(find.text('09:00'), findsWidgets);
+    },
+  );
 
-  testWidgets('la pantalla de hoy es la primera de la navegación', (tester) async {
+  testWidgets('la pantalla de hoy es la primera de la navegación', (
+    tester,
+  ) async {
     await open(tester);
     expect(find.byType(EntryScreen), findsOneWidget);
     expect(find.byType(MoodFace), findsNWidgets(5));
