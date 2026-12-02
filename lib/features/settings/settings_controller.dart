@@ -20,6 +20,17 @@ class SharedPreferencesSettingsStore implements SettingsStore {
       _prefs.setString(key, value);
 }
 
+/// En memoria, para tests y builds de prueba.
+class InMemorySettingsStore implements SettingsStore {
+  final Map<String, String> values = <String, String>{};
+
+  @override
+  Future<String?> read(String key) async => values[key];
+
+  @override
+  Future<void> write(String key, String value) async => values[key] = value;
+}
+
 /// Tema elegido por la persona: sistema, "Tarde" (claro) o "Noche" (oscuro).
 class SettingsController extends ChangeNotifier {
   SettingsController(this._store);

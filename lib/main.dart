@@ -9,6 +9,8 @@ import 'data/database.dart';
 import 'data/entry_repository.dart';
 import 'data/tracker_repository.dart';
 import 'features/entries/entry_composer.dart';
+import 'features/reminders/reminder_scheduler.dart';
+import 'features/reminders/reminders_controller.dart';
 import 'features/settings/settings_controller.dart';
 import 'features/startup/storage_error_app.dart';
 import 'features/update/update_check_store.dart';
@@ -51,6 +53,22 @@ Future<void> main() async {
   final composer = EntryComposer(entries: entries, trackers: trackers);
   await composer.load();
 
+  // Recordatorios: al abrir se reprograman los próximos días. Si el sistema
+  // falla al programar, la app arranca igual.
+  late final RemindersController reminders;
+  final scheduler = await LocalNotificationsScheduler.create(
+    onTap: () => reminders.notificationTapped(),
+  );
+  reminders = RemindersController(
+    store: SharedPreferencesSettingsStore(prefs),
+    scheduler: scheduler,
+  );
+  try {
+    await reminders.load();
+  } catch (error) {
+    debugPrint('No se pudieron programar los recordatorios: $error');
+  }
+
   runApp(
     MorciApp(
       settings: settings,
@@ -58,6 +76,7 @@ Future<void> main() async {
       entries: entries,
       trackers: trackers,
       composer: composer,
+      reminders: reminders,
     ),
   );
 }

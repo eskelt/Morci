@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../theme/motion.dart';
 import '../calendar/calendar_screen.dart';
 import '../entries/entry_screen.dart';
+import '../reminders/reminders_controller.dart';
 import '../settings/settings_screen.dart';
 import '../stats/stats_screen.dart';
 
@@ -17,6 +19,22 @@ class MorciShell extends StatefulWidget {
 
 class _MorciShellState extends State<MorciShell> {
   int _index = 0;
+  late final ValueNotifier<int> _taps;
+
+  @override
+  void initState() {
+    super.initState();
+    // Tocar un recordatorio lleva a Hoy.
+    _taps = context.read<RemindersController>().taps..addListener(_toToday);
+  }
+
+  void _toToday() => setState(() => _index = 0);
+
+  @override
+  void dispose() {
+    _taps.removeListener(_toToday);
+    super.dispose();
+  }
 
   static const List<Widget> _pages = <Widget>[
     EntryScreen(),

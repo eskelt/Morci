@@ -2,14 +2,15 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme/toast.dart';
+import '../reminders/reminders_card.dart';
 import '../trackers/tracker_management_screen.dart';
 import '../update/update_controller.dart';
 import '../update/update_coordinator.dart';
 import '../update/update_dialog.dart';
 import 'settings_controller.dart';
 
-/// Ajustes: tema, versión instalada, "Buscar actualizaciones".
-/// Lo demás (recordatorios, bloqueo, exportar) llega en fases posteriores.
+/// Ajustes: tema, recordatorios, trackers, versión instalada y "Buscar
+/// actualizaciones". Exportar llega en una fase posterior.
 class SettingsScreen extends StatefulWidget {
   const SettingsScreen({super.key});
 
@@ -95,6 +96,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
               ),
             ),
           ),
+          const RemindersCard(),
           Card(
             child: ListTile(
               key: const ValueKey('settings-trackers'),
@@ -163,8 +165,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   Text('Próximamente', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 4),
                   Text(
-                    'Recordatorios, bloqueo con PIN, exportar e importar, '
-                    'fotos y notas de voz.',
+                    'Exportar e importar, fotos y notas de voz.',
                     style: theme.textTheme.bodyMedium,
                   ),
                 ],

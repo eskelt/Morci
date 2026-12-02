@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Logo de Morci (fuente: assets/logo/morci_logo.svg). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <!-- El corazón dentro de la zona segura de 66 dp del icono adaptativo. -->
+    <group android:translateX="23" android:translateY="24.3" android:scaleX="0.62" android:scaleY="0.62">
+        <path android:pathData="M50,86 C20,66 8,48 8,32 C8,19 18,10 30,10 C39,10 46,15 50,22 C54,15 61,10 70,10 C82,10 92,19 92,32 C92,48 80,66 50,86Z">
+            <aapt:attr name="android:fillColor">
+                <gradient android:type="linear" android:startX="50" android:startY="10" android:endX="50" android:endY="86">
+                    <item android:offset="0" android:color="#FFF4B9A3"/>
+                    <item android:offset="1" android:color="#FFE8908A"/>
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path android:pathData="M31,41 q6,-7 12,0 M57,41 q6,-7 12,0 M40,54 q10,10 20,0" android:strokeColor="#FF5A3532" android:strokeWidth="4" android:strokeLineCap="round"/>
+        <path android:pathData="M22.5,52 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 M66.5,52 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0" android:fillColor="#73FFFFFF"/>
+    </group>
+</vector>

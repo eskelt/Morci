@@ -81,6 +81,12 @@ void main() {
 
     expect(find.text('Versión instalada: 1.0.0'), findsOneWidget);
     expect(find.text('Buscar actualizaciones'), findsOneWidget);
+    expect(find.text('Recordatorios'), findsOneWidget);
+    await tester.scrollUntilVisible(
+      find.textContaining('sin anuncios'),
+      150,
+      scrollable: find.byType(Scrollable).first,
+    );
     expect(find.textContaining('sin anuncios'), findsOneWidget);
   });
 
