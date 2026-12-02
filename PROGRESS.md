@@ -278,7 +278,7 @@ rejilla), `calendar_screen_test` (caras, navegación, filtros, futuros, hoja
 del día, editar, borrar, añadir, año por mood y por tracker), composer en
 modo edición y desmarcar en Hoy.
 
-## Fase 4 — stats y metas · 🔍 en revisión
+## Fase 4 — stats y metas · ✅ completada
 
 Rama: `feat/phase-4`.
 
@@ -301,3 +301,22 @@ Rama: `feat/phase-4`.
 ### Tests (177, todos en verde)
 Nuevos: `stats_logic_test`, `stats_screen_test`, migración v3 → v4, meta en
 el repositorio, en el editor y en el composer.
+
+## Fase 5 — recordatorios · 🔍 en revisión
+
+Rama: `feat/phase-5`. El bloqueo con PIN y huella se quita del plan.
+
+### Hecho
+- **Recordatorios** (`lib/features/reminders/`): hasta 5, con hora e
+  interruptor, en una tarjeta de Ajustes. Se guardan en preferencias.
+- **Textos** en `ReminderTexts`, para revisarlos; rotan por día.
+- **Programación**: una notificación por día para los próximos 30 días, se
+  reprograma al abrir y en cada cambio. Modo inexacto. Permiso de Android 13
+  al añadir o activar; sin permiso queda apagado.
+- **Tocar el aviso** lleva a Hoy.
+- Android: desugaring, `POST_NOTIFICATIONS`, `RECEIVE_BOOT_COMPLETED` y los
+  receivers del plugin.
+
+### Tests (186, todos en verde)
+Nuevos: `reminders_test` (plan, rotación, guardado, controlador, permiso,
+máximo, tarjeta).

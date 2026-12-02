@@ -121,10 +121,21 @@ Repo: https://github.com/eskelt/Morci (public)
 - Data: migration v4 adds `goal_count` and `goal_period` to `trackers`
   (NULL = no goal). Non-destructive, with its test.
 
+### Reminders (phase 5)
+- Up to 5 daily reminders, each with its time and an on/off switch, in
+  Ajustes. Every day, no weekday choice.
+- Local notifications (flutter_local_notifications), inexact mode (no exact
+  alarm permission). Android 13+ asks for permission when adding or turning
+  one on; denied, it stays off with a gentle toast.
+- The text rotates by day. All texts live in `ReminderTexts`
+  (`lib/features/reminders/reminder_texts.dart`).
+- One notification per day is scheduled for the next 30 days and rescheduled
+  on every app start and change. Rescheduled after reboot.
+- Tapping a notification opens Hoy.
+- Not done: skipping a reminder when something was already logged.
+- App lock (PIN, biometrics) dropped from the plan.
+
 ### Also paid elsewhere
-- Several daily reminders (local notifications; handle Android 13 permission and
-  core library desugaring).
-- App lock with PIN and biometrics (local_auth needs FlutterFragmentActivity).
 - Export/import all data as JSON, export CSV, automatic weekly local backup.
 - Photos and voice notes attached to entries.
 
@@ -181,7 +192,7 @@ flutter pub get, flutter analyze, flutter test, flutter build apk --debug.
 2. Trackers management
 3. Calendar, filters, year in pixels
 4. Stats and goals
-5. Reminders and app lock
+5. Reminders
 6. Export/import, backup, photos, voice notes
 7. Visual polish and home header animation
 
