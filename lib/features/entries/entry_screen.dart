@@ -22,11 +22,22 @@ class EntryScreen extends StatefulWidget {
 }
 
 class _EntryScreenState extends State<EntryScreen> {
+  late final AppLifecycleListener _lifecycle;
+
   @override
   void initState() {
     super.initState();
     // Trackers sembrados y lo registrado hoy, al abrir la pantalla.
-    context.read<EntryComposer>().load();
+    final composer = context.read<EntryComposer>();
+    composer.load();
+    // Al volver a la app: la hora y la lista de hoy se ponen al día.
+    _lifecycle = AppLifecycleListener(onResume: composer.load);
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    super.dispose();
   }
 
   @override

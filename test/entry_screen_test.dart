@@ -370,7 +370,7 @@ void main() {
     // Ayer (24 de noviembre) sí se puede: la fecha cambia.
     await tester.tap(find.text('24'));
     await tester.pump();
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('ACEPTAR'));
     await tester.pumpAndSettle();
 
     expect(composer.date, DateTime(2026, 11, 24));
@@ -381,7 +381,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.text('26'));
     await tester.pump();
-    await tester.tap(find.text('OK'));
+    await tester.tap(find.text('ACEPTAR'));
     await tester.pump();
     expect(find.text('No se puede registrar un día futuro.'), findsOneWidget);
     await clearToast(tester);
@@ -398,7 +398,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(TimePickerDialog), findsOneWidget);
 
-    await tester.tap(find.text('Cancel'));
+    await tester.tap(find.text('Cancelar'));
     await tester.pumpAndSettle();
     expect(composer.time, const TimeOfDay(hour: 10, minute: 0));
 

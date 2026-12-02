@@ -233,4 +233,60 @@ void main() {
     expect(trackerValueLabel(byName('Caca'), 0), 'no');
     expect(trackerValueLabel(byName('Energía'), 4), '4');
   });
+
+  group('la fecha y hora siguen al reloj', () {
+    late DateTime now;
+    late EntryComposer live;
+
+    setUp(() async {
+      now = DateTime(2026, 12, 30, 10, 0);
+      live = EntryComposer(
+        entries: entries,
+        trackers: trackers,
+        clock: () => now,
+      );
+      await live.load();
+    });
+
+    test('sin tocar la hora, se guarda con el momento de guardar', () async {
+      now = DateTime(2026, 12, 30, 18, 15);
+      live.selectMood(4);
+      await live.save();
+      expect((await entries.forDay(DateTime(2026, 12, 30))).single.loggedAt,
+          DateTime(2026, 12, 30, 18, 15));
+    });
+
+    test('con la app abierta de un día a otro, se guarda en el día nuevo',
+        () async {
+      now = DateTime(2026, 12, 31, 9, 0);
+      live.selectMood(3);
+      await live.save();
+      expect(await entries.forDay(DateTime(2026, 12, 30)), isEmpty);
+      expect((await entries.forDay(DateTime(2026, 12, 31))).single.mood, 3);
+    });
+
+    test('tras guardar una hora editada, la siguiente vuelve a ser "ahora"',
+        () async {
+      expect(live.setTime(const TimeOfDay(hour: 8, minute: 0)), isTrue);
+      live.selectMood(2);
+      await live.save();
+      expect((await entries.forDay(DateTime(2026, 12, 30))).single.loggedAt,
+          DateTime(2026, 12, 30, 8, 0));
+
+      now = DateTime(2026, 12, 30, 12, 30);
+      live.selectMood(5);
+      await live.save();
+      expect((await entries.forDay(DateTime(2026, 12, 30))).first.loggedAt,
+          DateTime(2026, 12, 30, 12, 30));
+      expect(live.time, const TimeOfDay(hour: 12, minute: 30));
+    });
+
+    test('guardar en un día anterior no cambia la lista de hoy', () async {
+      expect(live.setDate(DateTime(2026, 12, 29)), isTrue);
+      live.selectMood(4);
+      await live.save();
+      expect(live.todayEntries, isEmpty, reason: 'la lista es la de hoy');
+      expect(live.date, DateTime(2026, 12, 30));
+    });
+  });
 }

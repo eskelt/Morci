@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:provider/provider.dart';
 
 import 'data/entry_repository.dart';
@@ -9,6 +10,9 @@ import 'features/shell/morci_shell.dart';
 import 'features/update/update_controller.dart';
 import 'features/update/update_watcher.dart';
 import 'theme/morci_theme.dart';
+
+/// La UI va en español, también los diálogos del SDK (fecha, hora).
+const morciLocale = Locale('es');
 
 /// Raíz de la app: proveedores, temas Tarde/Noche y el watcher de
 /// actualizaciones (arranque + resume).
@@ -75,6 +79,9 @@ class MorciApp extends StatelessWidget {
           theme: MorciTheme.tarde,
           darkTheme: MorciTheme.noche,
           themeMode: settings.themeMode,
+          locale: morciLocale,
+          supportedLocales: const [morciLocale],
+          localizationsDelegates: GlobalMaterialLocalizations.delegates,
           home: UpdateWatcher(controller: updates, child: const MorciShell()),
         ),
       ),

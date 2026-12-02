@@ -10,6 +10,7 @@ import 'data/entry_repository.dart';
 import 'data/tracker_repository.dart';
 import 'features/entries/entry_composer.dart';
 import 'features/settings/settings_controller.dart';
+import 'features/startup/storage_error_app.dart';
 import 'features/update/update_check_store.dart';
 import 'features/update/update_checker.dart';
 import 'features/update/update_coordinator.dart';
@@ -33,10 +34,19 @@ Future<void> main() async {
     versionSource: versionSource,
   );
 
-  // Base de datos versionada; si algo falla al abrir, la app arranca en
-  // memoria para no bloquear el registro.
-  final (EntryRepository entries, TrackerRepository trackers) =
-      await _openRepos();
+  // Base de datos versionada. Si no abre, no se arranca en memoria: lo
+  // registrado se perdería al cerrar. Se muestra el error con «Reintentar».
+  final Database db;
+  try {
+    db = await MorciDatabase.open(
+      p.join(await databaseFactory.getDatabasesPath(), 'morci.db'),
+    );
+  } catch (error) {
+    runApp(StorageErrorApp(error: error, onRetry: main));
+    return;
+  }
+  final EntryRepository entries = SqfliteEntryRepository(db);
+  final TrackerRepository trackers = SqfliteTrackerRepository(db);
 
   final composer = EntryComposer(entries: entries, trackers: trackers);
   await composer.load();
@@ -50,17 +60,4 @@ Future<void> main() async {
       composer: composer,
     ),
   );
-}
-
-Future<(EntryRepository, TrackerRepository)> _openRepos() async {
-  try {
-    final path = p.join(
-      await databaseFactory.getDatabasesPath(),
-      'morci.db',
-    );
-    final db = await MorciDatabase.open(path);
-    return (SqfliteEntryRepository(db), SqfliteTrackerRepository(db));
-  } catch (_) {
-    return (InMemoryEntryRepository(), InMemoryTrackerRepository());
-  }
 }
