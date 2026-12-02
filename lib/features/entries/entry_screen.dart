@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../../data/models/entry.dart';
 import '../../data/models/mood.dart';
 import '../../data/models/tracker.dart';
+import '../../theme/morci_theme.dart';
 import '../../theme/motion.dart';
 import '../../theme/palette.dart';
 import '../../theme/toast.dart';
@@ -45,9 +46,10 @@ class _EntryScreenState extends State<EntryScreen> {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
     final isToday = composer.date == startOfDay(DateTime.now());
-    final dateLabel = isToday
-        ? 'Hoy, ${spanishDate(composer.date)}'
-        : spanishDate(composer.date);
+    final dateLabel =
+        isToday
+            ? 'Hoy, ${spanishDate(composer.date)}'
+            : spanishDate(composer.date);
 
     return Scaffold(
       // «Guardar» queda fijo abajo: se toca siempre, sin buscarlo en la lista.
@@ -73,8 +75,9 @@ class _EntryScreenState extends State<EntryScreen> {
           const SizedBox(height: 20),
           Text(
             '¿Cómo estás hoy?',
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 12),
           FaceRow(composer: composer),
@@ -90,8 +93,9 @@ class _EntryScreenState extends State<EntryScreen> {
           const SizedBox(height: 22),
           Text(
             'Trackers',
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
           ),
           const SizedBox(height: 8),
           for (final group in composer.groups())
@@ -133,14 +137,11 @@ class _EntryScreenState extends State<EntryScreen> {
   Future<void> _save(BuildContext context, EntryComposer composer) async {
     final result = await composer.save();
     if (!context.mounted) return;
-    showMorciToast(
-      context,
-      switch (result) {
-        ComposeResult.saved => 'Guardado ✓',
-        ComposeResult.futureDate => composer.lastError ?? 'Día futuro.',
-        ComposeResult.nothingToSave => composer.lastError ?? 'Nada que guardar.',
-      },
-    );
+    showMorciToast(context, switch (result) {
+      ComposeResult.saved => 'Guardado ✓',
+      ComposeResult.futureDate => composer.lastError ?? 'Día futuro.',
+      ComposeResult.nothingToSave => composer.lastError ?? 'Nada que guardar.',
+    });
   }
 
   Future<void> _pickDate(BuildContext context, EntryComposer composer) async {
@@ -202,8 +203,9 @@ class _DateBar extends StatelessWidget {
               child: Text(
                 dateLabel,
                 overflow: TextOverflow.ellipsis,
-                style: theme.textTheme.titleSmall
-                    ?.copyWith(fontWeight: FontWeight.w600),
+                style: theme.textTheme.titleSmall?.copyWith(
+                  fontWeight: FontWeight.w600,
+                ),
               ),
             ),
           ),
@@ -242,9 +244,10 @@ class FaceRow extends StatelessWidget {
     // Las cinco caras caben en cualquier ancho: se encogen si hace falta.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final size = (constraints.maxWidth / Mood.levels.length)
-            .clamp(44.0, 72.0)
-            .toDouble();
+        final size =
+            (constraints.maxWidth / Mood.levels.length)
+                .clamp(44.0, 72.0)
+                .toDouble();
         return Row(
           mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
@@ -265,11 +268,7 @@ class FaceRow extends StatelessWidget {
 
 /// Una fila por tracker: su control rápido según el tipo.
 class TrackerRow extends StatelessWidget {
-  const TrackerRow({
-    super.key,
-    required this.tracker,
-    required this.composer,
-  });
+  const TrackerRow({super.key, required this.tracker, required this.composer});
 
   final Tracker tracker;
   final EntryComposer composer;
@@ -283,9 +282,8 @@ class TrackerRow extends StatelessWidget {
     final color = Color(tracker.color);
 
     return Semantics(
-      value: value == null
-          ? 'no registrado'
-          : trackerValueLabel(tracker, value),
+      value:
+          value == null ? 'no registrado' : trackerValueLabel(tracker, value),
       child: Container(
         margin: const EdgeInsets.only(bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
@@ -293,51 +291,63 @@ class TrackerRow extends StatelessWidget {
           color: MorciPalette.card(scheme).withValues(alpha: 0.6),
           borderRadius: BorderRadius.circular(MorciRadii.medium),
           border: Border.all(
-            color: value == null
-                ? MorciPalette.border(scheme)
-                : color.withValues(alpha: 0.6),
+            color:
+                value == null
+                    ? MorciPalette.border(scheme)
+                    : color.withValues(alpha: 0.6),
           ),
         ),
-        child: Row(
+        // La escala va en su propia línea, a todo el ancho: cinco botones con
+        // área táctil de 48 dp no caben junto al nombre en 360 px.
+        child: Column(
           children: [
-            Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: value == null ? 0.12 : 0.3),
-                shape: BoxShape.circle,
-              ),
-              child: Text(tracker.emoji),
-            ),
-            const SizedBox(width: 10),
-            Expanded(
-              // El nombre y el valor van en dos líneas: la fila entra entera
-              // en una pantalla estrecha, y el control queda a la derecha.
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    tracker.name,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(fontWeight: FontWeight.w600),
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: value == null ? 0.12 : 0.3),
+                    shape: BoxShape.circle,
                   ),
-                  Text(
-                    value == null
-                        ? 'No registrado'
-                        : trackerValueLabel(tracker, value),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: value == null
-                          ? MorciPalette.muted(scheme).withValues(alpha: 0.8)
-                          : MorciPalette.ink(scheme),
-                    ),
+                  child: Text(tracker.emoji),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  // El nombre y el valor van en dos líneas: la fila entra entera
+                  // en una pantalla estrecha, y el control queda a la derecha.
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        tracker.name,
+                        overflow: TextOverflow.ellipsis,
+                        style: theme.textTheme.bodyMedium?.copyWith(
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      Text(
+                        value == null
+                            ? 'No registrado'
+                            : trackerValueLabel(tracker, value),
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color:
+                              value == null
+                                  ? MorciPalette.muted(
+                                    scheme,
+                                  ).withValues(alpha: 0.8)
+                                  : MorciPalette.ink(scheme),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+                if (tracker.type != TrackerType.scale) _control(id, value),
+              ],
             ),
-            _control(id, value),
+            if (tracker.type == TrackerType.scale) _control(id, value),
           ],
         ),
       ),
@@ -376,19 +386,24 @@ class TrackerRow extends StatelessWidget {
           ],
         );
       case TrackerType.scale:
-        return Row(
-          children: [
-            for (var i = 1; i <= 5; i++)
-              Padding(
-                padding: const EdgeInsets.only(left: 3),
-                child: _Dot(
-                  key: ValueKey('scale-$id-$i'),
-                  selected: value == i.toDouble(),
-                  color: color,
-                  onTap: () => composer.setTrackerValue(id, i.toDouble()),
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Row(
+            children: [
+              for (var i = 1; i <= 5; i++)
+                Expanded(
+                  child: _ScaleButton(
+                    key: ValueKey('scale-$id-$i'),
+                    level: i,
+                    // Se rellenan los niveles hasta el elegido.
+                    filled: value != null && i <= value,
+                    selected: value == i.toDouble(),
+                    color: color,
+                    onTap: () => composer.setTrackerValue(id, i.toDouble()),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         );
       case TrackerType.duration:
         return Row(
@@ -453,31 +468,67 @@ class _Pill extends StatelessWidget {
   }
 }
 
-class _Dot extends StatelessWidget {
-  const _Dot({
+/// Un nivel de la escala: número dentro de un círculo de 40 px, con área
+/// táctil de 48 dp (mínimo recomendado por Android).
+class _ScaleButton extends StatelessWidget {
+  const _ScaleButton({
     super.key,
+    required this.level,
+    required this.filled,
     required this.selected,
     required this.color,
     required this.onTap,
   });
 
+  final int level;
+  final bool filled;
   final bool selected;
   final Color color;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      child: AnimatedContainer(
-        duration: MorciMotion.reduceMotion ? Duration.zero : MorciMotion.quick,
-        curve: MorciMotion.curve,
-        width: 14,
-        height: 14,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: selected ? color : Colors.transparent,
-          border: Border.all(color: color, width: 1.4),
+    final scheme = Theme.of(context).colorScheme;
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: 'Nivel $level',
+      child: InkResponse(
+        onTap: onTap,
+        radius: 26,
+        child: SizedBox(
+          height: 48,
+          child: Center(
+            child: AnimatedContainer(
+              duration:
+                  MorciMotion.reduceMotion ? Duration.zero : MorciMotion.quick,
+              curve: MorciMotion.curve,
+              width: 40,
+              height: 40,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color:
+                    selected
+                        ? color
+                        : filled
+                        ? color.withValues(alpha: 0.35)
+                        : Colors.transparent,
+                border: Border.all(color: color, width: 1.6),
+              ),
+              child: Text(
+                '$level',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  // Sobre el relleno pleno, texto oscuro en los dos temas.
+                  color:
+                      selected
+                          ? MorciColors.tardeText
+                          : MorciPalette.ink(scheme),
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );
@@ -509,8 +560,9 @@ class TodayList extends StatelessWidget {
         Text(
           'Hoy: ${entries.length} '
           '${entries.length == 1 ? 'entrada' : 'entradas'}',
-          style: theme.textTheme.titleMedium
-              ?.copyWith(fontWeight: FontWeight.w600),
+          style: theme.textTheme.titleMedium?.copyWith(
+            fontWeight: FontWeight.w600,
+          ),
         ),
         const SizedBox(height: 8),
         for (final entry in entries)
@@ -540,8 +592,9 @@ class TodayList extends StatelessWidget {
                       children: [
                         Text(
                           spanishTime(entry.loggedAt),
-                          style: theme.textTheme.bodyLarge
-                              ?.copyWith(fontWeight: FontWeight.w700),
+                          style: theme.textTheme.bodyLarge?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
                         ),
                         if (entry.note != null && entry.note!.isNotEmpty)
                           Text(entry.note!, style: theme.textTheme.bodySmall),

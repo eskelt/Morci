@@ -177,4 +177,23 @@ void main() {
     expect(Mood.isValid(6), isFalse);
     expect(Mood.isValid(3), isTrue);
   });
+
+  testWidgets('sin elegir, la cara es sólo contorno; elegida, se rellena',
+      (tester) async {
+    for (final theme in [ThemeData.light(), ThemeData.dark()]) {
+      await tester.pumpWidget(MaterialApp(
+        theme: theme,
+        home: const Row(children: [
+          MoodFace(key: ValueKey('a'), level: 2),
+          MoodFace(key: ValueKey('b'), level: 2, selected: true),
+        ]),
+      ));
+      MoodFacePainter painterOf(String key) => tester
+          .widget<CustomPaint>(find.descendant(
+              of: find.byKey(ValueKey(key)), matching: find.byType(CustomPaint)))
+          .painter! as MoodFacePainter;
+      expect(painterOf('a').fillColor, isNull);
+      expect(painterOf('b').fillColor, Mood.color(2));
+    }
+  });
 }

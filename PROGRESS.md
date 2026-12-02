@@ -183,3 +183,13 @@ Rama: `fix/db-error-locale`.
   toma el momento de guardar; tras guardar vuelven a «ahora», y al volver a la
   app (`resumed`) se refrescan. La lista «Hoy» es siempre la de hoy.
 - Pendiente para la fase 3: editar entradas (hoy sólo se pueden borrar).
+
+## Arreglos: caras en Noche y escala táctil
+
+Rama: `fix/faces-night-scale`.
+- Las caras sin elegir ya no llevan relleno translúcido (se enturbiaba sobre
+  el fondo de Noche): sólo contorno en su color de mood, oscurecido hasta 3:1
+  en Tarde. Elegida: relleno pleno y trazo oscuro.
+- La escala 1..5 (Energía) va en su propia línea: cinco botones numerados de
+  40 px con área táctil de 48 dp; se rellenan los niveles hasta el elegido.
+- SPEC: tipo «opciones» con grupos excluyentes, para definir en la fase 2.

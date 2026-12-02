@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../theme/contrast.dart';
 import '../../theme/morci_theme.dart';
 import '../../theme/motion.dart';
 import '../../data/models/mood.dart';
@@ -122,9 +123,18 @@ class MoodFace extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final painter = MoodFacePainter(
       level: level,
+      // Sin elegir: sólo el contorno en su color de mood, sin relleno (un
+      // relleno translúcido se enturbiaba sobre el fondo oscuro de Noche).
       // Elegida: relleno pleno y trazo oscuro, legible en Tarde y en Noche.
-      color: selected ? MorciColors.tardeText : scheme.onSurface,
-      fillColor: MorciColors.moodColor(level).withValues(alpha: selected ? 1.0 : 0.30),
+      // En Tarde el pastel se pierde sobre el crema: se oscurece hasta 3:1
+      // (mínimo WCAG para gráficos). En Noche el pastel ya contrasta.
+      color: selected
+          ? MorciColors.tardeText
+          : Theme.of(context).brightness == Brightness.light
+              ? adjustForContrast(MorciColors.moodColor(level), scheme.surface,
+                  target: 3)
+              : MorciColors.moodColor(level),
+      fillColor: selected ? MorciColors.moodColor(level) : null,
       strokeWidth: strokeWidth,
     );
     final face = AnimatedScale(

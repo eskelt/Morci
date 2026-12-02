@@ -303,6 +303,14 @@ void main() {
   testWidgets('la escala 1..5 se elige tocando los puntos', (tester) async {
     await open(tester);
 
+    await reveal(tester, find.byKey(const ValueKey('scale-4-3')));
+    for (var i = 1; i <= 5; i++) {
+      final size = tester.getSize(find.byKey(ValueKey('scale-4-$i')));
+      expect(size.height, greaterThanOrEqualTo(48),
+          reason: 'área táctil mínima de Android: 48 dp');
+      expect(size.width, greaterThanOrEqualTo(48));
+    }
+
     await tapKey(tester, 'scale-4-3');
     expect(composer.draftLogs[4], 3);
 
