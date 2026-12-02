@@ -8,6 +8,7 @@ import '../../theme/morci_theme.dart';
 import '../../theme/motion.dart';
 import '../../theme/palette.dart';
 import '../../theme/toast.dart';
+import '../trackers/tracker_management_screen.dart';
 import 'entry_composer.dart';
 import 'mood_faces.dart';
 import 'spanish_date.dart';
@@ -91,26 +92,38 @@ class _EntryScreenState extends State<EntryScreen> {
           const SizedBox(height: 22),
           TodayList(composer: composer),
           const SizedBox(height: 22),
-          Text(
-            'Trackers',
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.w600,
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Trackers',
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              IconButton(
+                key: const ValueKey('edit-trackers'),
+                tooltip: 'Editar trackers',
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => openTrackerManagement(context),
+              ),
+            ],
           ),
-          const SizedBox(height: 8),
-          for (final group in composer.groups())
+          const SizedBox(height: 4),
+          for (final section in composer.sections)
             Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  group,
+                  section.title,
                   style: theme.textTheme.titleSmall?.copyWith(
                     fontWeight: FontWeight.w700,
                     color: MorciPalette.muted(scheme),
                   ),
                 ),
                 const SizedBox(height: 4),
-                for (final tracker in composer.trackersIn(group))
+                for (final tracker in section.trackers)
                   TrackerRow(
                     key: ValueKey('row-${tracker.id}'),
                     tracker: tracker,
@@ -344,15 +357,21 @@ class TrackerRow extends StatelessWidget {
                     ],
                   ),
                 ),
-                if (tracker.type != TrackerType.scale) _control(id, value),
+                if (!_wide) _control(id, value),
               ],
             ),
-            if (tracker.type == TrackerType.scale) _control(id, value),
+            if (_wide) _control(id, value),
           ],
         ),
       ),
     );
   }
+
+  /// Controles que van en su propia línea, a todo el ancho.
+  bool get _wide =>
+      tracker.type == TrackerType.scale ||
+      tracker.type == TrackerType.options ||
+      tracker.type == TrackerType.duration;
 
   Widget _control(int id, double? value) {
     final color = Color(tracker.color);
@@ -406,34 +425,104 @@ class TrackerRow extends StatelessWidget {
           ),
         );
       case TrackerType.duration:
-        return Row(
-          children: [
-            _Pill(
-              key: ValueKey('dec-$id'),
-              label: '½',
-              filled: false,
-              color: color,
-              onPressed: () => composer.bumpDuration(id, -0.5),
-            ),
-            const SizedBox(width: 4),
-            _Pill(
-              key: ValueKey('inc-$id'),
-              label: '+½',
-              filled: value != null,
-              color: color,
-              onPressed: () => composer.bumpDuration(id, 0.5),
-            ),
-            const SizedBox(width: 4),
-            _Pill(
-              key: ValueKey('inc1-$id'),
-              label: '+1',
-              onPressed: () => composer.bumpDuration(id, 1),
-              filled: value != null,
-              color: color,
-            ),
-          ],
+        // Valores rápidos de un toque y ajuste fino de media hora.
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Wrap(
+            spacing: 6,
+            runSpacing: 4,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final quick in quickDurations)
+                _Chip(
+                  key: ValueKey('quick-$id-$quick'),
+                  label: trackerValueLabel(tracker, quick),
+                  selected: value == quick,
+                  color: color,
+                  onTap: () => composer.setTrackerValue(id, quick),
+                ),
+              _Pill(
+                key: ValueKey('dec-$id'),
+                label: '−½',
+                filled: false,
+                color: color,
+                onPressed: () => composer.bumpDuration(id, -0.5),
+              ),
+              _Pill(
+                key: ValueKey('inc-$id'),
+                label: '+½',
+                filled: value != null,
+                color: color,
+                onPressed: () => composer.bumpDuration(id, 0.5),
+              ),
+            ],
+          ),
+        );
+      case TrackerType.options:
+        final choice =
+            value == null ? OptionChoice.none : OptionChoice.decode(value);
+        return Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var g = 0; g < tracker.options.length; g++)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 4),
+                  child: Wrap(
+                    spacing: 6,
+                    runSpacing: 4,
+                    children: [
+                      for (var i = 0; i < tracker.options[g].length; i++)
+                        _Chip(
+                          key: ValueKey('option-$id-$g-$i'),
+                          label: tracker.options[g][i],
+                          selected: choice.of(g) == i + 1,
+                          color: color,
+                          onTap: () => composer.toggleOption(id, g, i),
+                        ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
         );
     }
+  }
+}
+
+/// Valores rápidos de duración, en horas.
+const List<double> quickDurations = <double>[0.5, 1, 2, 4, 8];
+
+/// Etiqueta seleccionable de un toque, con área táctil de 48 dp.
+class _Chip extends StatelessWidget {
+  const _Chip({
+    super.key,
+    required this.label,
+    required this.selected,
+    required this.color,
+    required this.onTap,
+  });
+
+  final String label;
+  final bool selected;
+  final Color color;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return ChoiceChip(
+      label: Text(label),
+      selected: selected,
+      showCheckmark: false,
+      selectedColor: color,
+      // Sobre el relleno pleno, texto oscuro en los dos temas.
+      labelStyle:
+          selected ? const TextStyle(color: MorciColors.tardeText) : null,
+      side: BorderSide(color: color, width: 1.4),
+      materialTapTargetSize: MaterialTapTargetSize.padded,
+      onSelected: (_) => onTap(),
+    );
   }
 }
 

@@ -22,8 +22,10 @@ void main() {
 
     setUp(() async {
       dir = Directory.systemTemp.createTempSync('morci-trackers-test');
-      db = await MorciDatabase.open(p.join(dir.path, 'morci.db'),
-          factory: databaseFactoryFfi);
+      db = await MorciDatabase.open(
+        p.join(dir.path, 'morci.db'),
+        factory: databaseFactoryFfi,
+      );
       trackers = SqfliteTrackerRepository(db);
       entries = SqfliteEntryRepository(db);
     });
@@ -32,77 +34,100 @@ void main() {
       dir.deleteSync(recursive: true);
     });
 
-    Future<String> readType(int id) async => (await db
-            .rawQuery('SELECT type FROM trackers WHERE id = ?', [id]))
-        .first['type'] as String;
+    Future<String> readType(int id) async =>
+        (await db.rawQuery('SELECT type FROM trackers WHERE id = ?', [
+              id,
+            ])).first['type']
+            as String;
 
     sharedTrackerTests(() => trackers, () => entries, readType);
 
-    test('borrar un tracker se lleva sus registros', () async {
+    test('un tracker con registros no se puede borrar de la base', () async {
+      // Sin borrado en la app (spec): la base lo impide aunque se intente.
       await trackers.ensureSeeded();
-      final active = await trackers.active();
-      final agua = active.firstWhere((t) => t.name == 'Agua');
-      await entries.save(MorciEntry(
-        date: DateTime(2026, 12, 30),
-        loggedAt: DateTime(2026, 12, 30, 9),
-        logs: [TrackerLog(trackerId: agua.id!, value: 4)],
-      ));
-      expect(
-        Sqflite.firstIntValue(
-            await db.rawQuery('SELECT COUNT(*) FROM entry_logs')),
-        1,
+      final caca = (await trackers.active()).firstWhere(
+        (t) => t.name == 'Caca',
       );
+      await entries.save(
+        MorciEntry(
+          date: DateTime(2026, 12, 30),
+          loggedAt: DateTime(2026, 12, 30, 9),
+          logs: [TrackerLog(trackerId: caca.id!, value: 1)],
+        ),
+      );
+      await expectLater(
+        db.delete('trackers', where: 'id = ?', whereArgs: [caca.id]),
+        throwsA(isA<DatabaseException>()),
+      );
+    });
 
-      await trackers.delete(agua.id!);
-      expect(
-        Sqflite.firstIntValue(
-            await db.rawQuery('SELECT COUNT(*) FROM entry_logs')),
-        0,
-        reason: 'no quedan registros huérfanos',
+    test('las opciones se guardan y se leen igual', () async {
+      await trackers.ensureSeeded();
+      final sueno = (await trackers.active()).firstWhere(
+        (t) => t.name == 'Sueño',
       );
-      // La entrada del día sigue viva: borrar un tracker no borra el día.
-      expect((await entries.forDay(DateTime(2026, 12, 30))).length, 1);
-      expect((await entries.forDay(DateTime(2026, 12, 30))).first.logs, isEmpty);
+      expect(await readType(sueno.id!), 'options');
+      expect(sueno.options, [
+        ['Bien', 'Regular', 'Mal'],
+        ['Temprano', 'Tarde'],
+      ]);
     });
 
     test('archivar conserva el histórico de registros', () async {
       await trackers.ensureSeeded();
-      final caca = (await trackers.active()).firstWhere((t) => t.name == 'Caca');
-      await entries.save(MorciEntry(
-        date: DateTime(2026, 12, 30),
-        loggedAt: DateTime(2026, 12, 30, 9),
-        logs: [TrackerLog(trackerId: caca.id!, value: 1)],
-      ));
+      final caca = (await trackers.active()).firstWhere(
+        (t) => t.name == 'Caca',
+      );
+      await entries.save(
+        MorciEntry(
+          date: DateTime(2026, 12, 30),
+          loggedAt: DateTime(2026, 12, 30, 9),
+          logs: [TrackerLog(trackerId: caca.id!, value: 1)],
+        ),
+      );
 
       await trackers.archive(caca.id!, true);
       expect(
         Sqflite.firstIntValue(
-            await db.rawQuery('SELECT COUNT(*) FROM entry_logs')),
+          await db.rawQuery('SELECT COUNT(*) FROM entry_logs'),
+        ),
         1,
         reason: 'archivar no borra lo registrado',
       );
     });
 
-    test('los tipos del spec se guardan con su nombre y se leen igual', () async {
-      final nuevos = <Tracker>[];
-      for (final tipo in TrackerType.values) {
-        nuevos.add(await trackers.save(Tracker(
-          name: 'Prueba ${tipo.name}',
-          emoji: '✨',
-          color: 0xFFA8C3A0,
-          type: tipo,
-          group: 'Salud',
-        )));
-      }
-      for (var i = 0; i < TrackerType.values.length; i++) {
-        final tipo = TrackerType.values[i];
-        final id = nuevos[i].id!;
-        expect(await readType(id), tipo.name,
-            reason: '${tipo.name} se guarda como ${tipo.name}');
-        expect((await trackers.all()).firstWhere((t) => t.id == id).type, tipo,
-            reason: 'y se lee como ${tipo.name}');
-      }
-    });
+    test(
+      'los tipos del spec se guardan con su nombre y se leen igual',
+      () async {
+        final nuevos = <Tracker>[];
+        for (final tipo in TrackerType.values) {
+          nuevos.add(
+            await trackers.save(
+              Tracker(
+                name: 'Prueba ${tipo.name}',
+                emoji: '✨',
+                color: 0xFFA8C3A0,
+                type: tipo,
+              ),
+            ),
+          );
+        }
+        for (var i = 0; i < TrackerType.values.length; i++) {
+          final tipo = TrackerType.values[i];
+          final id = nuevos[i].id!;
+          expect(
+            await readType(id),
+            tipo.name,
+            reason: '${tipo.name} se guarda como ${tipo.name}',
+          );
+          expect(
+            (await trackers.all()).firstWhere((t) => t.id == id).type,
+            tipo,
+            reason: 'y se lee como ${tipo.name}',
+          );
+        }
+      },
+    );
   });
 
   group('memoria', () {
@@ -124,30 +149,47 @@ void sharedTrackerTests(
   EntryRepository Function() entries,
   Future<String> Function(int id)? readType,
 ) {
-  test('los ejemplos se siembran una sola vez', () async {
+  Future<Tracker> named(String name) async =>
+      (await trackers().all()).firstWhere((t) => t.name == name);
+
+  test('los ejemplos se siembran una sola vez, con sus categorías', () async {
     await trackers().ensureSeeded();
     await trackers().ensureSeeded();
     final all = await trackers().all();
-    expect(all.length, 8, reason: 'sembrar dos veces no duplica');
-    expect(all.map((t) => t.name), ['Caca', 'Agua', 'Sueño', 'Energía',
-        'Caminar', 'Leer', 'Domino', 'Ordenar']);
-    expect(all.map((t) => t.type).toSet(), TrackerType.values.toSet(),
-        reason: 'los cuatro tipos del spec están en los ejemplos');
-    expect(all.map((t) => t.group).toSet(), {'Salud', 'Ocio', 'Casa'});
+    expect(all.map((t) => t.name), [
+      'Sueño',
+      'Energía',
+      'Caca',
+      'Gimnasio',
+      'Caminar',
+      'Leer',
+    ], reason: 'sembrar dos veces no duplica');
+    final categories = await trackers().categories();
+    expect(categories.map((c) => c.name), ['Salud', 'Ocio']);
+    final salud = categories.first.id, ocio = categories.last.id;
+    expect(all.where((t) => t.categoryId == salud).length, 5);
+    expect((await named('Leer')).categoryId, ocio);
+    expect((await named('Sueño')).type, TrackerType.options);
+    expect((await named('Energía')).type, TrackerType.scale);
+    for (final name in ['Caca', 'Gimnasio', 'Caminar', 'Leer']) {
+      expect((await named(name)).type, TrackerType.yesNo, reason: name);
+    }
     for (final tracker in all) {
       expect(tracker.emoji, isNotEmpty);
       expect(tracker.id, isNotNull);
-      expect(tracker.color, greaterThan(0xFF000000),
-          reason: 'un color propio, no negro');
+      expect(tracker.color, greaterThan(0xFF000000));
     }
   });
 
   test('active está en su orden y excluye los archivados', () async {
     await trackers().ensureSeeded();
     final active = await trackers().active();
-    expect(active.map((t) => t.sortOrder), List.generate(active.length, (i) => i));
+    expect(
+      active.map((t) => t.sortOrder),
+      List.generate(active.length, (i) => i),
+    );
 
-    final caca = active.firstWhere((t) => t.name == 'Caca');
+    final caca = await named('Caca');
     await trackers().archive(caca.id!, true);
 
     final after = await trackers().active();
@@ -155,103 +197,160 @@ void sharedTrackerTests(
     expect(after.map((t) => t.name), isNot(contains('Caca')));
     final all = await trackers().all();
     expect(all.length, active.length, reason: 'archivado: sigue en `all`');
-    expect(all.firstWhere((t) => t.name == 'Caca').archived, isTrue);
+    expect((await named('Caca')).archived, isTrue);
 
     await trackers().archive(caca.id!, false);
-    expect((await trackers().active()).length, active.length,
-        reason: 'desarchivar lo devuelve');
+    expect(
+      (await trackers().active()).length,
+      active.length,
+      reason: 'desarchivar lo devuelve',
+    );
   });
 
-  test('crear y editar un tracker: todo editable', () async {
+  test('crear y editar un tracker: todo editable menos el tipo', () async {
     await trackers().ensureSeeded();
-    final created = await trackers().save(const Tracker(
-      name: 'Sol',
-      emoji: '☀️',
-      color: 0xFFF2A98F,
-      type: TrackerType.yesNo,
-      group: 'Ocio',
-    ));
+    final ocio = (await trackers().categories()).last;
+    final created = await trackers().save(
+      Tracker(
+        name: 'Agua',
+        emoji: '💧',
+        color: 0xFF9DBEE0,
+        type: TrackerType.counter,
+        categoryId: ocio.id,
+        unit: 'vasos',
+      ),
+    );
     expect(created.id, isNotNull);
-    final active = await trackers().active();
-    expect(active.last.name, 'Sol', reason: 'entra al final de su lista');
+    expect(
+      (await trackers().active()).last.name,
+      'Agua',
+      reason: 'entra al final',
+    );
 
-    await trackers().save(created.copyWith(
-      name: 'Solear',
-      emoji: '🌞',
-      color: 0xFF7B83B5,
-      group: 'Casa',
-      unit: 'min',
-    ));
-    final edited = (await trackers().active()).firstWhere((t) => t.id == created.id);
-    expect(edited.name, 'Solear');
-    expect(edited.emoji, '🌞');
-    expect(edited.color, 0xFF7B83B5);
-    expect(edited.group, 'Casa');
-    expect(edited.unit, 'min');
-    expect((await trackers().all()).length, 9, reason: 'se añade uno, no dos');
+    final edited = await trackers().save(
+      created.copyWith(
+        name: 'Agüita',
+        emoji: '🥤',
+        color: 0xFF8FC79A,
+        categoryId: () => null,
+        unit: 'botellas',
+        type: TrackerType.yesNo,
+      ),
+    );
+    final read = await named('Agüita');
+    expect(read.emoji, '🥤');
+    expect(read.color, 0xFF8FC79A);
+    expect(read.categoryId, isNull, reason: 'a «Sin categoría»');
+    expect(read.unit, 'botellas');
+    expect(read.type, TrackerType.counter, reason: 'el tipo no cambia');
+    expect(edited.type, TrackerType.counter);
+    expect((await trackers().all()).length, 7, reason: 'se añade uno, no dos');
   });
 
-  test('reordenar cambia el orden de la lista', () async {
+  test('reordenar y mover de categoría', () async {
     await trackers().ensureSeeded();
-    final active = await trackers().active();
-    final ids = active.map((t) => t.id!).toList();
+    final ids = (await trackers().active()).map((t) => t.id!).toList();
     final moved = [ids[3], ...ids.sublist(0, 3), ...ids.sublist(4)];
 
     await trackers().reorder(moved);
     expect((await trackers().active()).map((t) => t.id), moved);
-    expect((await trackers().active()).map((t) => t.sortOrder),
-        List.generate(moved.length, (i) => i));
+    expect(
+      (await trackers().active()).map((t) => t.sortOrder),
+      List.generate(moved.length, (i) => i),
+    );
+
+    final ocio = (await trackers().categories()).last;
+    final caca = await named('Caca');
+    await trackers().move(caca.id!, ocio.id);
+    expect((await named('Caca')).categoryId, ocio.id);
+    await trackers().move(caca.id!, null);
+    expect((await named('Caca')).categoryId, isNull);
   });
 
-  test('borrar un tracker desaparece de la lista', () async {
+  test('categorías: crear, renombrar, reordenar', () async {
     await trackers().ensureSeeded();
-    final agua = (await trackers().active()).firstWhere((t) => t.name == 'Agua');
-    await trackers().delete(agua.id!);
-    expect((await trackers().all()).map((t) => t.name), isNot(contains('Agua')));
-    expect((await trackers().active()).length, 7);
+    final casa = await trackers().saveCategory(
+      const TrackerCategory(name: 'Casa'),
+    );
+    expect((await trackers().categories()).map((c) => c.name), [
+      'Salud',
+      'Ocio',
+      'Casa',
+    ], reason: 'entra al final');
+
+    await trackers().saveCategory(casa.copyWith(name: 'Hogar'));
+    final cats = await trackers().categories();
+    expect(cats.map((c) => c.name), ['Salud', 'Ocio', 'Hogar']);
+
+    await trackers().reorderCategories([cats[2].id!, cats[0].id!, cats[1].id!]);
+    expect((await trackers().categories()).map((c) => c.name), [
+      'Hogar',
+      'Salud',
+      'Ocio',
+    ]);
   });
 
-  test('el tipo se conserva al leer (contra la base)', () async {
-    if (readType == null) return;
+  test('borrar una categoría no toca sus trackers ni sus registros', () async {
     await trackers().ensureSeeded();
-    final active = await trackers().active();
-    final sueno = active.firstWhere((t) => t.name == 'Sueño');
-    expect(await readType(sueno.id!), 'duration');
-    expect(sueno.unit, 'h');
-    expect(trackerValueLabel(sueno, 8), '8 h');
-    expect(trackerValueLabel(sueno, 7.5), '7.5 h');
-    expect(trackerValueLabel(active.firstWhere((t) => t.name == 'Agua'), 3),
-        '3 vasos');
-    expect(trackerValueLabel(active.firstWhere((t) => t.name == 'Caca'), 1), 'sí');
-    expect(trackerValueLabel(active.firstWhere((t) => t.name == 'Caca'), 0), 'no');
+    final salud = (await trackers().categories()).first;
+    final caca = await named('Caca');
+    await entries().save(
+      MorciEntry(
+        date: DateTime(2026, 12, 30),
+        loggedAt: DateTime(2026, 12, 30, 9),
+        logs: [TrackerLog(trackerId: caca.id!, value: 1)],
+      ),
+    );
+    final before = await trackers().all();
+
+    await trackers().deleteCategory(salud.id!);
+    expect((await trackers().categories()).map((c) => c.name), ['Ocio']);
+    final after = await trackers().all();
+    expect(after.length, before.length, reason: 'ningún tracker se borra');
+    for (final t in before.where((t) => t.categoryId == salud.id)) {
+      final now = after.firstWhere((a) => a.id == t.id);
+      expect(now.categoryId, isNull, reason: '${t.name}: «Sin categoría»');
+      expect(now.name, t.name);
+      expect(now.type, t.type);
+    }
+    expect(
+      (await entries().forDay(DateTime(2026, 12, 30))).single.logs.single,
+      TrackerLog(trackerId: caca.id!, value: 1),
+    );
   });
 
   test('normalizar deja el valor en el rango del tipo', () {
-    const Tracker escala = Tracker(
+    const escala = Tracker(
       id: 1,
-      name: 'Energía',
+      name: 'E',
       emoji: '⚡',
-      color: 0xFFA8C3A0,
+      color: 1,
       type: TrackerType.scale,
-      group: 'Salud',
     );
-    const Tracker cuenta = Tracker(
+    const cuenta = Tracker(
       id: 2,
-      name: 'Agua',
+      name: 'A',
       emoji: '💧',
-      color: 0xFF7B83B5,
+      color: 1,
       type: TrackerType.counter,
-      group: 'Salud',
-      unit: 'vasos',
     );
-    const Tracker horas = Tracker(
+    const horas = Tracker(
       id: 3,
+      name: 'H',
+      emoji: '⏱️',
+      color: 1,
+      type: TrackerType.duration,
+    );
+    const opciones = Tracker(
+      id: 4,
       name: 'Sueño',
       emoji: '😴',
-      color: 0xFFA79AC7,
-      type: TrackerType.duration,
-      group: 'Salud',
-      unit: 'h',
+      color: 1,
+      type: TrackerType.options,
+      options: [
+        ['Bien', 'Regular', 'Mal'],
+        ['Temprano', 'Tarde'],
+      ],
     );
     expect(normalizeTrackerValue(escala, 6), 5);
     expect(normalizeTrackerValue(escala, 0), 1);
@@ -261,5 +360,50 @@ void sharedTrackerTests(
     expect(normalizeTrackerValue(horas, 30), 24.0);
     expect(normalizeTrackerValue(horas, 2.3), 2.5, reason: 'media hora');
     expect(normalizeTrackerValue(horas, -1), 0.0);
+    // Opciones: 3 en el primer grupo existe; 4 no (sólo hay 3), ni 3 en el
+    // segundo (sólo hay 2).
+    expect(
+      normalizeTrackerValue(opciones, const OptionChoice(3, 2).encode()),
+      const OptionChoice(3, 2).encode(),
+    );
+    expect(
+      normalizeTrackerValue(opciones, const OptionChoice(4, 3).encode()),
+      OptionChoice.none.encode(),
+    );
+  });
+
+  test('las opciones: una por grupo, los grupos se combinan', () {
+    const sueno = Tracker(
+      name: 'Sueño',
+      emoji: '😴',
+      color: 1,
+      type: TrackerType.options,
+      options: [
+        ['Bien', 'Regular', 'Mal'],
+        ['Temprano', 'Tarde'],
+      ],
+    );
+    var c = OptionChoice.none.toggle(0, 0); // Bien
+    expect(trackerValueLabel(sueno, c.encode()), 'Bien');
+    c = c.toggle(1, 0); // + Temprano
+    expect(trackerValueLabel(sueno, c.encode()), 'Bien · Temprano');
+    c = c.toggle(0, 1); // Regular sustituye a Bien
+    expect(trackerValueLabel(sueno, c.encode()), 'Regular · Temprano');
+    c = c.toggle(0, 1); // tocar otra vez la quita
+    expect(
+      trackerValueLabel(sueno, c.encode()),
+      'Temprano',
+      reason: 'un grupo puede quedar sin elegir',
+    );
+    c = c.toggle(1, 0);
+    expect(c.isEmpty, isTrue);
+    for (var a = 0; a <= 4; a++) {
+      for (var b = 0; b <= 4; b++) {
+        expect(
+          OptionChoice.decode(OptionChoice(a, b).encode()),
+          OptionChoice(a, b),
+        );
+      }
+    }
   });
 }

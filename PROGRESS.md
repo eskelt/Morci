@@ -149,7 +149,6 @@ borrar, día futuro rechazado, y «Guardar»). `flutter analyze` sin avisos;
   trae `flutter_localizations`. Se puede añadir en una fase si hace falta.
 
 ### Falta por fase
-- **Fase 2**: pantalla de trackers (crear, editar, reordenar, archivar, borrar).
 - Fase 3: calendario, filtros, año en píxeles · Fase 4: stats y metas · Fase 5:
   recordatorios y bloqueo · Fase 6: exportar/importar, backup, fotos, notas de
   voz · Fase 7: pulido visual y escena de la cabecera.
@@ -193,3 +192,52 @@ Rama: `fix/faces-night-scale`.
 - La escala 1..5 (Energía) va en su propia línea: cinco botones numerados de
   40 px con área táctil de 48 dp; se rellenan los niveles hasta el elegido.
 - SPEC: tipo «opciones» con grupos excluyentes, para definir en la fase 2.
+
+## Fase 2 — gestión de trackers y categorías · ✅ completada
+
+Rama: `feat/phase-2`.
+
+### Hecho
+- **Modelo** (`lib/data/models/tracker.dart`): tipo `options` (hasta 2 grupos
+  de hasta 4 etiquetas, emoji o texto). La elección se guarda en un número,
+  `primero + 5·segundo` (0 = sin elegir), en `entry_logs.value` como los
+  demás tipos: `OptionChoice` codifica, decodifica y alterna (elegir otra del
+  grupo la sustituye, tocar la elegida la quita). `TrackerCategory`; el
+  tracker tiene `categoryId` (null = «Sin categoría»).
+- **Migración v3** (excepción del spec, sin usuarios): rehace `trackers` y
+  `entry_logs`, crea `categories`; conserva entradas, moods y notas.
+  `trackers.category_id` con `ON DELETE SET NULL`; `entry_logs.tracker_id`
+  con `ON DELETE RESTRICT` (no se borran trackers con registros).
+- **Repositorio**: sin borrado de trackers; `move`, categorías
+  (`categories`, `saveCategory`, `reorderCategories`, `deleteCategory`, que
+  deja sus trackers sin categoría). `save` conserva el tipo guardado.
+- **Ejemplos**: Salud (Sueño opciones {Bien, Regular, Mal} + {Temprano,
+  Tarde}, Energía escala, Caca, Gimnasio, Caminar sí/no) y Ocio (Leer sí/no).
+  Paleta pastel fija en `lib/data/tracker_colors.dart`.
+- **Secciones** (`lib/data/tracker_sections.dart`): agrupa por categoría con
+  «Sin categoría» al final; Hoy omite las vacías, la gestión las muestra.
+- **Hoy**: botón ✏️ junto a «Trackers», opciones como chips por grupo,
+  duración con valores rápidos (0.5, 1, 2, 4, 8 h) y ±½.
+- **Gestión** (`lib/features/trackers/`): lista arrastrable con cabeceras de
+  categoría; soltar un tracker bajo otra cabecera lo mueve de categoría
+  (`dropTracker`, función pura). Archivados plegados, con «Desarchivar».
+  Editor: nombre, emoji, color, categoría (y crear una), tipo sólo al crear,
+  unidad, opciones; archivar. Categorías: crear, renombrar, reordenar, borrar
+  con confirmación. Entrada también desde Ajustes.
+- **Emojis** (`emoji_catalog.dart`): ~330 emojis con nombres y sinónimos en
+  español; búsqueda sin tildes por principio de palabra; campo para pegar
+  cualquiera.
+
+### Tests (143, todos en verde)
+Nuevos: migración v2 → v3, `SET NULL` de categorías, `RESTRICT` de registros,
+contrato de categorías y tipo fijo, codificación de opciones,
+`tracker_layout_test` (secciones, arrastre dentro y entre categorías,
+búsqueda de emojis) y `tracker_management_test` (crear con opciones,
+validación, tipo bloqueado, archivar/desarchivar, emoji, crear y borrar
+categoría). `test/support/test_trackers.dart` añade un contador (Agua) y una
+duración (Siesta) a los ejemplos para seguir probando esos tipos.
+
+### Notas
+- El arrastre se prueba en `dropTracker` (lógica pura); no hay test de gesto
+  de arrastre en widgets.
+- `dart format` (estilo de Dart 3.7) se aplicó a los archivos tocados.

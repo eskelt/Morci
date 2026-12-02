@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../../theme/toast.dart';
+import '../trackers/tracker_management_screen.dart';
 import '../update/update_controller.dart';
 import '../update/update_coordinator.dart';
 import '../update/update_dialog.dart';
@@ -73,16 +74,35 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   SegmentedButton<ThemeMode>(
                     showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(value: ThemeMode.system, label: _OneLine('Sistema')),
-                      ButtonSegment(value: ThemeMode.light, label: _OneLine('Tarde')),
-                      ButtonSegment(value: ThemeMode.dark, label: _OneLine('Noche')),
+                      ButtonSegment(
+                        value: ThemeMode.system,
+                        label: _OneLine('Sistema'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.light,
+                        label: _OneLine('Tarde'),
+                      ),
+                      ButtonSegment(
+                        value: ThemeMode.dark,
+                        label: _OneLine('Noche'),
+                      ),
                     ],
                     selected: {settings.themeMode},
-                    onSelectionChanged: (selection) =>
-                        settings.setThemeMode(selection.first),
+                    onSelectionChanged:
+                        (selection) => settings.setThemeMode(selection.first),
                   ),
                 ],
               ),
+            ),
+          ),
+          Card(
+            child: ListTile(
+              key: const ValueKey('settings-trackers'),
+              leading: const Icon(Icons.tune),
+              title: const Text('Trackers y categorías'),
+              subtitle: const Text('Crear, editar, ordenar y archivar'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => openTrackerManagement(context),
             ),
           ),
           Card(
@@ -102,13 +122,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   const SizedBox(height: 12),
                   FilledButton.icon(
                     onPressed: updates.isChecking ? null : _checkNow,
-                    icon: updates.isChecking
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.system_update_alt),
+                    icon:
+                        updates.isChecking
+                            ? const SizedBox(
+                              width: 18,
+                              height: 18,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                            : const Icon(Icons.system_update_alt),
                     label: const Text('Buscar actualizaciones'),
                   ),
                 ],
@@ -164,7 +185,7 @@ class _OneLine extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(text, maxLines: 1, softWrap: false),
-      );
+    fit: BoxFit.scaleDown,
+    child: Text(text, maxLines: 1, softWrap: false),
+  );
 }

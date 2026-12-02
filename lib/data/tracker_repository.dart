@@ -1,12 +1,15 @@
+import 'dart:convert';
+
 import 'package:sqflite/sqflite.dart';
 
 import 'default_trackers.dart';
 import 'models/tracker.dart';
 
-/// Acceso a los trackers. Los ejemplos iniciales se siembran en el primer
-/// arranque y son editables.
+/// Acceso a trackers y categorías. Los ejemplos se siembran en el primer
+/// arranque y son editables. Los trackers no se borran: se archivan.
 abstract interface class TrackerRepository {
-  /// Siembra los ejemplos en el primer arranque; no repite ni borra nada.
+  /// Siembra los ejemplos (categorías y trackers) si no hay ningún tracker;
+  /// no repite ni borra nada.
   Future<void> ensureSeeded();
 
   /// Trackers activos, en su orden.
@@ -15,16 +18,29 @@ abstract interface class TrackerRepository {
   /// Todos, incluidos los archivados.
   Future<List<Tracker>> all();
 
-  /// Inserta (id `null`) o actualiza; devuelve el tracker guardado.
+  /// Inserta (id `null`, entra al final) o actualiza; devuelve el guardado.
+  /// El tipo de un tracker existente no cambia (spec): se conserva el
+  /// guardado.
   Future<Tracker> save(Tracker tracker);
 
   Future<void> archive(int id, bool archived);
 
-  /// Reordena: el orden de [ids] se convierte en `sort_order`.
+  /// El orden de [ids] se convierte en `sort_order`.
   Future<void> reorder(List<int> ids);
 
-  /// Borra el tracker y sus registros.
-  Future<void> delete(int id);
+  /// Mueve el tracker a [categoryId] (`null`: «Sin categoría»).
+  Future<void> move(int id, int? categoryId);
+
+  /// Categorías, en su orden. «Sin categoría» no está: es `categoryId` null.
+  Future<List<TrackerCategory>> categories();
+
+  /// Inserta (id `null`, entra al final) o renombra.
+  Future<TrackerCategory> saveCategory(TrackerCategory category);
+
+  Future<void> reorderCategories(List<int> ids);
+
+  /// Borra la categoría; sus trackers pasan a «Sin categoría», intactos.
+  Future<void> deleteCategory(int id);
 }
 
 class SqfliteTrackerRepository implements TrackerRepository {
@@ -33,18 +49,25 @@ class SqfliteTrackerRepository implements TrackerRepository {
   final Database _db;
 
   @override
-  Future<void> ensureSeeded() async {
+  Future<void> ensureSeeded() => _db.transaction((txn) async {
     final count = Sqflite.firstIntValue(
-      await _db.rawQuery('SELECT COUNT(*) FROM trackers'),
+      await txn.rawQuery('SELECT COUNT(*) FROM trackers'),
     );
     if (count == null || count > 0) return;
-    final batch = _db.batch();
-    var order = 0;
-    for (final tracker in defaultTrackers()) {
-      batch.insert('trackers', _row(tracker, order++));
+    final ids = <String, int>{};
+    for (final (name, _) in defaultTrackers()) {
+      ids[name] ??= await _insertCategory(txn, name);
     }
-    await batch.commit(noResult: true);
-  }
+    var order = 0;
+    for (final (category, tracker) in defaultTrackers()) {
+      await txn.insert(
+        'trackers',
+        _row(
+          tracker.copyWith(categoryId: () => ids[category], sortOrder: order++),
+        ),
+      );
+    }
+  });
 
   @override
   Future<List<Tracker>> active() => _read(includeArchived: false);
@@ -55,34 +78,111 @@ class SqfliteTrackerRepository implements TrackerRepository {
   @override
   Future<Tracker> save(Tracker tracker) async {
     if (tracker.id == null) {
-      // Un tracker nuevo entra al final de su lista.
-      final next = (Sqflite.firstIntValue(
-            await _db.rawQuery('SELECT MAX(sort_order) FROM trackers'),
-          ) ??
-              -1) +
-          1;
-      final id = await _db.insert('trackers', _row(tracker, next));
-      return tracker.copyWith(id: id, sortOrder: next);
+      final next = await _next(_db, 'trackers');
+      final saved = tracker.copyWith(sortOrder: next);
+      final id = await _db.insert('trackers', _row(saved));
+      return saved.copyWith(id: id);
     }
-    final row = _row(tracker, tracker.sortOrder);
+    final stored = await _db.query(
+      'trackers',
+      columns: ['type'],
+      where: 'id = ?',
+      whereArgs: [tracker.id],
+    );
+    final kept =
+        stored.isEmpty
+            ? tracker
+            : tracker.copyWith(
+              type: trackerTypeFromName(stored.single['type'] as String),
+            );
+    final row = _row(kept)..remove('created_at');
     await _db.update('trackers', row, where: 'id = ?', whereArgs: [tracker.id]);
-    return tracker;
+    return kept;
   }
 
   @override
   Future<void> archive(int id, bool archived) => _db.update(
-        'trackers',
-        {'archived': archived ? 1 : 0},
-        where: 'id = ?',
-        whereArgs: [id],
-      );
+    'trackers',
+    {'archived': archived ? 1 : 0},
+    where: 'id = ?',
+    whereArgs: [id],
+  );
 
   @override
-  Future<void> reorder(List<int> ids) async {
+  Future<void> reorder(List<int> ids) => _setOrder('trackers', ids);
+
+  @override
+  Future<void> move(int id, int? categoryId) => _db.update(
+    'trackers',
+    {'category_id': categoryId},
+    where: 'id = ?',
+    whereArgs: [id],
+  );
+
+  @override
+  Future<List<TrackerCategory>> categories() async => [
+    for (final row in await _db.query(
+      'categories',
+      orderBy: 'sort_order ASC, id ASC',
+    ))
+      TrackerCategory(
+        id: row['id'] as int,
+        name: row['name'] as String,
+        sortOrder: row['sort_order'] as int,
+      ),
+  ];
+
+  @override
+  Future<TrackerCategory> saveCategory(TrackerCategory category) async {
+    if (category.id == null) {
+      final next = await _next(_db, 'categories');
+      final id = await _db.insert('categories', {
+        'name': category.name,
+        'sort_order': next,
+      });
+      return category.copyWith(id: id, sortOrder: next);
+    }
+    await _db.update(
+      'categories',
+      {'name': category.name},
+      where: 'id = ?',
+      whereArgs: [category.id],
+    );
+    return category;
+  }
+
+  @override
+  Future<void> reorderCategories(List<int> ids) => _setOrder('categories', ids);
+
+  @override
+  Future<void> deleteCategory(int id) => _db.transaction((txn) async {
+    // Explícito, aunque la clave foránea ya hace SET NULL.
+    await txn.update(
+      'trackers',
+      {'category_id': null},
+      where: 'category_id = ?',
+      whereArgs: [id],
+    );
+    await txn.delete('categories', where: 'id = ?', whereArgs: [id]);
+  });
+
+  Future<int> _insertCategory(Transaction txn, String name) async => txn.insert(
+    'categories',
+    {'name': name, 'sort_order': await _next(txn, 'categories')},
+  );
+
+  static Future<int> _next(DatabaseExecutor db, String table) async =>
+      (Sqflite.firstIntValue(
+            await db.rawQuery('SELECT MAX(sort_order) FROM $table'),
+          ) ??
+          -1) +
+      1;
+
+  Future<void> _setOrder(String table, List<int> ids) async {
     final batch = _db.batch();
     for (var i = 0; i < ids.length; i++) {
       batch.update(
-        'trackers',
+        table,
         {'sort_order': i},
         where: 'id = ?',
         whereArgs: [ids[i]],
@@ -91,25 +191,18 @@ class SqfliteTrackerRepository implements TrackerRepository {
     await batch.commit(noResult: true);
   }
 
-  @override
-  Future<void> delete(int id) async {
-    await _db.delete('entry_logs', where: 'tracker_id = ?', whereArgs: [id]);
-    await _db.delete('trackers', where: 'id = ?', whereArgs: [id]);
-  }
-
-  Map<String, Object?> _row(Tracker tracker, int order) => {
-        'name': tracker.name,
-        'emoji': tracker.emoji,
-        'color': tracker.color,
-        'type': tracker.type.name,
-        'grp': tracker.group,
-        'unit': tracker.unit,
-        'sort_order': tracker.sortOrder == 0 && tracker.id == null
-            ? order
-            : tracker.sortOrder,
-        'archived': tracker.archived ? 1 : 0,
-        'created_at': DateTime.now().toIso8601String(),
-      };
+  Map<String, Object?> _row(Tracker tracker) => {
+    'name': tracker.name,
+    'emoji': tracker.emoji,
+    'color': tracker.color,
+    'type': tracker.type.name,
+    'category_id': tracker.categoryId,
+    'unit': tracker.unit,
+    'options': jsonEncode(tracker.options),
+    'sort_order': tracker.sortOrder,
+    'archived': tracker.archived ? 1 : 0,
+    'created_at': DateTime.now().toIso8601String(),
+  };
 
   Future<List<Tracker>> _read({required bool includeArchived}) async {
     final rows = await _db.query(
@@ -125,8 +218,12 @@ class SqfliteTrackerRepository implements TrackerRepository {
           emoji: row['emoji'] as String,
           color: row['color'] as int,
           type: trackerTypeFromName(row['type'] as String),
-          group: row['grp'] as String,
+          categoryId: row['category_id'] as int?,
           unit: row['unit'] as String,
+          options: [
+            for (final group in jsonDecode(row['options'] as String) as List)
+              [for (final option in group as List) option as String],
+          ],
           sortOrder: row['sort_order'] as int,
           archived: (row['archived'] as int) != 0,
         ),
@@ -137,14 +234,19 @@ class SqfliteTrackerRepository implements TrackerRepository {
 /// Implementación en memoria, para tests y builds de prueba.
 class InMemoryTrackerRepository implements TrackerRepository {
   final List<Tracker> _items = <Tracker>[];
+  final List<TrackerCategory> _categories = <TrackerCategory>[];
   int _nextId = 1;
+  int _nextCategoryId = 1;
 
   @override
   Future<void> ensureSeeded() async {
     if (_items.isNotEmpty) return;
-    var order = 0;
-    for (final tracker in defaultTrackers()) {
-      _items.add(tracker.copyWith(id: _nextId++, sortOrder: order++));
+    final ids = <String, int>{};
+    for (final (name, _) in defaultTrackers()) {
+      ids[name] ??= (await saveCategory(TrackerCategory(name: name))).id!;
+    }
+    for (final (category, tracker) in defaultTrackers()) {
+      await save(tracker.copyWith(categoryId: () => ids[category]));
     }
   }
 
@@ -158,39 +260,93 @@ class InMemoryTrackerRepository implements TrackerRepository {
   @override
   Future<Tracker> save(Tracker tracker) async {
     if (tracker.id == null) {
-      // Un tracker nuevo entra al final de su lista.
-      final saved = tracker.copyWith(id: _nextId++, sortOrder: _items.length);
+      final saved = tracker.copyWith(id: _nextId++, sortOrder: _nextOrder());
       _items.add(saved);
       return saved;
     }
     final i = _items.indexWhere((t) => t.id == tracker.id);
-    if (i >= 0) _items[i] = tracker;
-    return tracker;
+    if (i < 0) return tracker;
+    final kept = tracker.copyWith(type: _items[i].type);
+    _items[i] = kept;
+    return kept;
   }
 
   @override
-  Future<void> archive(int id, bool archived) async {
-    final i = _items.indexWhere((t) => t.id == id);
-    if (i >= 0) _items[i] = _items[i].copyWith(archived: archived);
-  }
+  Future<void> archive(int id, bool archived) async =>
+      _update(id, (t) => t.copyWith(archived: archived));
 
   @override
   Future<void> reorder(List<int> ids) async {
     for (var i = 0; i < ids.length; i++) {
-      final tracker = _items.firstWhere((t) => t.id == ids[i]);
-      final index = _items.indexOf(tracker);
-      _items[index] = tracker.copyWith(sortOrder: i);
+      _update(ids[i], (t) => t.copyWith(sortOrder: i));
     }
   }
 
   @override
-  Future<void> delete(int id) async {
-    _items.removeWhere((t) => t.id == id);
+  Future<void> move(int id, int? categoryId) async =>
+      _update(id, (t) => t.copyWith(categoryId: () => categoryId));
+
+  @override
+  Future<List<TrackerCategory>> categories() async =>
+      List.of(_categories)..sort(
+        (a, b) =>
+            a.sortOrder != b.sortOrder
+                ? a.sortOrder.compareTo(b.sortOrder)
+                : a.id!.compareTo(b.id!),
+      );
+
+  @override
+  Future<TrackerCategory> saveCategory(TrackerCategory category) async {
+    if (category.id == null) {
+      final next =
+          _categories.isEmpty
+              ? 0
+              : _categories
+                      .map((c) => c.sortOrder)
+                      .reduce((a, b) => a > b ? a : b) +
+                  1;
+      final saved = category.copyWith(id: _nextCategoryId++, sortOrder: next);
+      _categories.add(saved);
+      return saved;
+    }
+    final i = _categories.indexWhere((c) => c.id == category.id);
+    if (i >= 0) _categories[i] = _categories[i].copyWith(name: category.name);
+    return category;
   }
 
-  List<Tracker> _sorted(Iterable<Tracker> source) {
-    final list = source.toList()
-      ..sort((a, b) => a.sortOrder.compareTo(b.sortOrder));
-    return List<Tracker>.from(list);
+  @override
+  Future<void> reorderCategories(List<int> ids) async {
+    for (var i = 0; i < ids.length; i++) {
+      final index = _categories.indexWhere((c) => c.id == ids[i]);
+      if (index >= 0) {
+        _categories[index] = _categories[index].copyWith(sortOrder: i);
+      }
+    }
   }
+
+  @override
+  Future<void> deleteCategory(int id) async {
+    _categories.removeWhere((c) => c.id == id);
+    for (final t in _items.where((t) => t.categoryId == id).toList()) {
+      _update(t.id!, (t) => t.copyWith(categoryId: () => null));
+    }
+  }
+
+  int _nextOrder() =>
+      _items.isEmpty
+          ? 0
+          : _items.map((t) => t.sortOrder).reduce((a, b) => a > b ? a : b) + 1;
+
+  void _update(int id, Tracker Function(Tracker) change) {
+    final i = _items.indexWhere((t) => t.id == id);
+    if (i >= 0) _items[i] = change(_items[i]);
+  }
+
+  List<Tracker> _sorted(Iterable<Tracker> source) =>
+      source.toList()..sort(
+        (a, b) =>
+            a.sortOrder != b.sortOrder
+                ? a.sortOrder.compareTo(b.sortOrder)
+                : a.id!.compareTo(b.id!),
+      );
 }

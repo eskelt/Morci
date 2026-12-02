@@ -7,6 +7,8 @@ import 'package:morci/data/models/tracker.dart';
 import 'package:morci/data/tracker_repository.dart';
 import 'package:morci/features/entries/entry_composer.dart';
 
+import 'support/test_trackers.dart';
+
 /// El "ahora" fijo del borrador: los días futuros se prueban de verdad.
 final DateTime _now = DateTime(2026, 12, 30, 14, 35);
 
@@ -21,6 +23,7 @@ void main() {
   setUp(() async {
     entries = InMemoryEntryRepository();
     trackers = InMemoryTrackerRepository();
+    await seedWithExtras(trackers);
     composer = EntryComposer(
       entries: entries,
       trackers: trackers,
@@ -31,12 +34,18 @@ void main() {
 
   test('load siembra los ejemplos y los carga en su orden', () async {
     final active = composer.activeTrackers;
-    expect(active.length, 8);
-    expect(active.first.name, 'Caca');
-    expect(composer.groups(), ['Salud', 'Ocio', 'Casa']);
-    expect(composer.trackersIn('Salud').map((t) => t.name),
-        ['Caca', 'Agua', 'Sueño', 'Energía']);
-    expect(active.map((t) => t.type).toSet(), TrackerType.values.toSet());
+    expect(active.length, 8, reason: '6 ejemplos y 2 de prueba');
+    expect(active.first.name, 'Sueño');
+    expect(composer.sections.map((s) => s.title), ['Salud', 'Ocio']);
+    expect(composer.sections.first.trackers.map((t) => t.name), [
+      'Sueño',
+      'Energía',
+      'Caca',
+      'Gimnasio',
+      'Caminar',
+      'Agua',
+      'Siesta',
+    ]);
   });
 
   test('la cara y el toque de guardar: dos toques, una entrada', () async {
@@ -96,16 +105,26 @@ void main() {
     composer.cycleYesNo(caca);
     expect(composer.draftLogs[id], 0, reason: 'no es un registro');
     composer.cycleYesNo(caca);
-    expect(composer.draftLogs[id], isNull,
-        reason: 'el tercer toque vuelve a no registrado');
+    expect(
+      composer.draftLogs[id],
+      isNull,
+      reason: 'el tercer toque vuelve a no registrado',
+    );
 
     // Guardar con un tracker "no" registrado: se guarda el cero.
     composer.cycleYesNo(caca);
     composer.cycleYesNo(caca);
-    expect(await composer.save(), ComposeResult.saved,
-        reason: '"no" registrado es contenido');
+    expect(
+      await composer.save(),
+      ComposeResult.saved,
+      reason: '"no" registrado es contenido',
+    );
     final logs = (await entries.forDay(DateTime(2026, 12, 30))).first.logs;
-    expect(logs.single.value, 0, reason: 'cero registrado se conserva como cero');
+    expect(
+      logs.single.value,
+      0,
+      reason: 'cero registrado se conserva como cero',
+    );
   });
 
   test('el cero de un contador no es "no registrado"', () async {
@@ -118,7 +137,11 @@ void main() {
 
     composer.setTrackerValue(id, null);
     expect(composer.draftLogs[id], isNull);
-    expect(composer.canSave, isFalse, reason: 'volver a no registrado no guarda');
+    expect(
+      composer.canSave,
+      isFalse,
+      reason: 'volver a no registrado no guarda',
+    );
 
     composer.bumpCounter(id, 3);
     expect(composer.draftLogs[id], 3);
@@ -131,16 +154,23 @@ void main() {
     composer.setTrackerValue(energia.id!, 6);
     expect(composer.draftLogs[energia.id!], 5);
     composer.setTrackerValue(energia.id!, 0);
-    expect(composer.draftLogs[energia.id!], 1,
-        reason: 'la escala empieza en 1: 0 no es un valor de escala');
+    expect(
+      composer.draftLogs[energia.id!],
+      1,
+      reason: 'la escala empieza en 1: 0 no es un valor de escala',
+    );
 
-    final sueno = byName('Sueño');
+    final sueno = byName('Siesta');
     composer.bumpDuration(sueno.id!, 1);
     expect(composer.draftLogs[sueno.id!], 1.0);
     composer.bumpDuration(sueno.id!, 0.5);
     expect(composer.draftLogs[sueno.id!], 1.5, reason: 'pasos de media hora');
     composer.bumpDuration(sueno.id!, 40);
-    expect(composer.draftLogs[sueno.id!], 24.0, reason: 'el día tiene 24 horas');
+    expect(
+      composer.draftLogs[sueno.id!],
+      24.0,
+      reason: 'el día tiene 24 horas',
+    );
     composer.bumpDuration(sueno.id!, -40);
     expect(composer.draftLogs[sueno.id!], 0.0);
   });
@@ -159,8 +189,11 @@ void main() {
     composer.selectMood(2);
     expect(await composer.save(), ComposeResult.saved);
     final saved = (await entries.forDay(DateTime(2026, 12, 29))).first;
-    expect(saved.loggedAt, DateTime(2026, 12, 29, 14, 35),
-        reason: 'la hora elegida se guarda con la fecha editada');
+    expect(
+      saved.loggedAt,
+      DateTime(2026, 12, 29, 14, 35),
+      reason: 'la hora elegida se guarda con la fecha editada',
+    );
   });
 
   test('una hora futura se rechaza', () {
@@ -179,8 +212,10 @@ void main() {
     await composer.save();
 
     expect(await entries.forDay(DateTime(2026, 12, 20)), hasLength(1));
-    expect((await entries.forDay(DateTime(2026, 12, 20))).first.loggedAt,
-        DateTime(2026, 12, 20, 21, 45));
+    expect(
+      (await entries.forDay(DateTime(2026, 12, 20))).first.loggedAt,
+      DateTime(2026, 12, 20, 21, 45),
+    );
     expect(await entries.forDay(DateTime(2026, 12, 30)), isEmpty);
   });
 
@@ -192,15 +227,21 @@ void main() {
     await composer.save();
 
     expect(composer.todayEntries, hasLength(2));
-    expect(composer.todayEntries.first.loggedAt.hour, 14,
-        reason: 'la más reciente primero');
+    expect(
+      composer.todayEntries.first.loggedAt.hour,
+      14,
+      reason: 'la más reciente primero',
+    );
 
     // Se borra la que se creó primero (la de las 14:00): queda la otra.
     final creadaPrimera = composer.todayEntries.first.id!;
     await composer.deleteEntry(creadaPrimera);
     expect(composer.todayEntries, hasLength(1));
-    expect(composer.todayEntries.first.loggedAt.hour, 9,
-        reason: 'queda la entrada restante');
+    expect(
+      composer.todayEntries.first.loggedAt.hour,
+      9,
+      reason: 'queda la entrada restante',
+    );
     expect(await entries.count(), 1);
   });
 
@@ -210,14 +251,14 @@ void main() {
     await composer.load();
 
     expect(composer.activeTrackers.map((t) => t.name), isNot(contains('Caca')));
-    expect(composer.groups(), ['Salud', 'Ocio', 'Casa']);
-    expect(composer.trackersIn('Salud').length, 3);
+    expect(composer.sections.map((s) => s.title), ['Salud', 'Ocio']);
+    expect(composer.sections.first.trackers.length, 6);
   });
 
   test('la entrada en la base conserva fecha, hora, mood y trackers', () async {
     composer.selectMood(5);
     composer.setTrackerValue(byName('Energía').id!, 4);
-    composer.bumpDuration(byName('Caminar').id!, 1);
+    composer.bumpDuration(byName('Siesta').id!, 1);
     composer.setNote('tarde tranquila');
     await composer.save();
 
@@ -229,7 +270,7 @@ void main() {
     expect(saved.logs.length, 2);
     expect(saved.hasContent, isTrue);
     expect(trackerValueLabel(byName('Agua'), 3), '3 vasos');
-    expect(trackerValueLabel(byName('Sueño'), 7.5), '7.5 h');
+    expect(trackerValueLabel(byName('Siesta'), 7.5), '7.5 h');
     expect(trackerValueLabel(byName('Caca'), 0), 'no');
     expect(trackerValueLabel(byName('Energía'), 4), '4');
   });
@@ -252,34 +293,44 @@ void main() {
       now = DateTime(2026, 12, 30, 18, 15);
       live.selectMood(4);
       await live.save();
-      expect((await entries.forDay(DateTime(2026, 12, 30))).single.loggedAt,
-          DateTime(2026, 12, 30, 18, 15));
+      expect(
+        (await entries.forDay(DateTime(2026, 12, 30))).single.loggedAt,
+        DateTime(2026, 12, 30, 18, 15),
+      );
     });
 
-    test('con la app abierta de un día a otro, se guarda en el día nuevo',
-        () async {
-      now = DateTime(2026, 12, 31, 9, 0);
-      live.selectMood(3);
-      await live.save();
-      expect(await entries.forDay(DateTime(2026, 12, 30)), isEmpty);
-      expect((await entries.forDay(DateTime(2026, 12, 31))).single.mood, 3);
-    });
+    test(
+      'con la app abierta de un día a otro, se guarda en el día nuevo',
+      () async {
+        now = DateTime(2026, 12, 31, 9, 0);
+        live.selectMood(3);
+        await live.save();
+        expect(await entries.forDay(DateTime(2026, 12, 30)), isEmpty);
+        expect((await entries.forDay(DateTime(2026, 12, 31))).single.mood, 3);
+      },
+    );
 
-    test('tras guardar una hora editada, la siguiente vuelve a ser "ahora"',
-        () async {
-      expect(live.setTime(const TimeOfDay(hour: 8, minute: 0)), isTrue);
-      live.selectMood(2);
-      await live.save();
-      expect((await entries.forDay(DateTime(2026, 12, 30))).single.loggedAt,
-          DateTime(2026, 12, 30, 8, 0));
+    test(
+      'tras guardar una hora editada, la siguiente vuelve a ser "ahora"',
+      () async {
+        expect(live.setTime(const TimeOfDay(hour: 8, minute: 0)), isTrue);
+        live.selectMood(2);
+        await live.save();
+        expect(
+          (await entries.forDay(DateTime(2026, 12, 30))).single.loggedAt,
+          DateTime(2026, 12, 30, 8, 0),
+        );
 
-      now = DateTime(2026, 12, 30, 12, 30);
-      live.selectMood(5);
-      await live.save();
-      expect((await entries.forDay(DateTime(2026, 12, 30))).first.loggedAt,
-          DateTime(2026, 12, 30, 12, 30));
-      expect(live.time, const TimeOfDay(hour: 12, minute: 30));
-    });
+        now = DateTime(2026, 12, 30, 12, 30);
+        live.selectMood(5);
+        await live.save();
+        expect(
+          (await entries.forDay(DateTime(2026, 12, 30))).first.loggedAt,
+          DateTime(2026, 12, 30, 12, 30),
+        );
+        expect(live.time, const TimeOfDay(hour: 12, minute: 30));
+      },
+    );
 
     test('guardar en un día anterior no cambia la lista de hoy', () async {
       expect(live.setDate(DateTime(2026, 12, 29)), isTrue);

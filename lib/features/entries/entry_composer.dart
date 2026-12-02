@@ -4,6 +4,7 @@ import '../../data/models/entry.dart';
 import '../../data/models/tracker.dart';
 import '../../data/entry_repository.dart';
 import '../../data/tracker_repository.dart';
+import '../../data/tracker_sections.dart';
 
 /// Qué pasó al intentar guardar.
 enum ComposeResult { saved, futureDate, nothingToSave }
@@ -12,8 +13,8 @@ enum ComposeResult { saved, futureDate, nothingToSave }
 /// Guardar es dos toques: elegir la cara y `save()`.
 class EntryComposer extends ChangeNotifier {
   EntryComposer._(this.entries, this.trackers, this._clock, DateTime now)
-      : _date = startOfDay(now),
-        _time = TimeOfDay(hour: now.hour, minute: now.minute);
+    : _date = startOfDay(now),
+      _time = TimeOfDay(hour: now.hour, minute: now.minute);
 
   /// [clock] permite fijar el "ahora" en los tests; en la app es el reloj.
   factory EntryComposer({
@@ -40,6 +41,7 @@ class EntryComposer extends ChangeNotifier {
   bool _whenEdited = false;
   final Map<int, double> _logs = <int, double>{};
   List<Tracker> _trackers = <Tracker>[];
+  List<TrackerCategory> _categories = <TrackerCategory>[];
   List<MorciEntry> _today = <MorciEntry>[];
 
   DateTime get date => _date;
@@ -47,6 +49,7 @@ class EntryComposer extends ChangeNotifier {
   int? get mood => _mood;
   String get note => _note;
   String? get lastError => _lastError;
+
   /// Trackers activos, en su orden.
   List<Tracker> get activeTrackers => List<Tracker>.from(_trackers);
   List<MorciEntry> get todayEntries => List<MorciEntry>.from(_today);
@@ -54,26 +57,12 @@ class EntryComposer extends ChangeNotifier {
 
   bool get canSave => _mood != null || _logs.isNotEmpty;
 
-  /// Grupos, en el orden en que aparecen los trackers.
-  List<String> groups() {
-    final seen = <String>[];
-    for (final tracker in _trackers) {
-      if (!seen.contains(tracker.group)) seen.add(tracker.group);
-    }
-    return List<String>.from(seen);
-  }
-
-  List<Tracker> trackersIn(String group) =>
-      _trackers.where((t) => t.group == group).toList();
+  /// Trackers activos por categoría, sin secciones vacías.
+  List<TrackerSection> get sections => trackerSections(_categories, _trackers);
 
   /// Fecha y hora del borrador, juntas.
-  DateTime get draftDateTime => DateTime(
-        _date.year,
-        _date.month,
-        _date.day,
-        _time.hour,
-        _time.minute,
-      );
+  DateTime get draftDateTime =>
+      DateTime(_date.year, _date.month, _date.day, _time.hour, _time.minute);
 
   /// Vuelve a "ahora" salvo que la fecha u hora se hayan editado.
   void _followClock() {
@@ -88,6 +77,9 @@ class EntryComposer extends ChangeNotifier {
     _followClock();
     await trackers.ensureSeeded();
     _trackers = await trackers.active();
+    _categories = await trackers.categories();
+    // Lo elegido de un tracker que se acaba de archivar no se guarda.
+    _logs.removeWhere((id, _) => _trackerOf(id) == null);
     _today = await entries.forDay(startOfDay(_clock()));
     notifyListeners();
   }
@@ -126,6 +118,18 @@ class EntryComposer extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opciones: toca la opción [index] del [group]. Elegir otra del mismo
+  /// grupo la sustituye; tocar la elegida la quita. Sin nada elegido vuelve
+  /// a «no registrado».
+  void toggleOption(int trackerId, int group, int index) {
+    final current = _logs[trackerId];
+    final next = (current == null
+            ? OptionChoice.none
+            : OptionChoice.decode(current))
+        .toggle(group, index);
+    setTrackerValue(trackerId, next.isEmpty ? null : next.encode());
+  }
+
   void bumpCounter(int trackerId, int delta) {
     final tracker = _trackerOf(trackerId);
     if (tracker == null) return;
@@ -156,8 +160,13 @@ class EntryComposer extends ChangeNotifier {
   /// Cambia la fecha; los días futuros se rechazan.
   bool setDate(DateTime date) {
     final day = startOfDay(date);
-    if (DateTime(day.year, day.month, day.day, _time.hour, _time.minute)
-        .isAfter(_clock())) {
+    if (DateTime(
+      day.year,
+      day.month,
+      day.day,
+      _time.hour,
+      _time.minute,
+    ).isAfter(_clock())) {
       _lastError = 'No se puede registrar un día futuro.';
       notifyListeners();
       return false;
@@ -172,7 +181,12 @@ class EntryComposer extends ChangeNotifier {
   /// Cambia la hora; si la fecha y hora caen en el futuro, se rechaza.
   bool setTime(TimeOfDay time) {
     final candidate = DateTime(
-        _date.year, _date.month, _date.day, time.hour, time.minute);
+      _date.year,
+      _date.month,
+      _date.day,
+      time.hour,
+      time.minute,
+    );
     if (candidate.isAfter(_clock())) {
       _lastError = 'No se puede registrar un día futuro.';
       notifyListeners();
@@ -198,16 +212,18 @@ class EntryComposer extends ChangeNotifier {
       notifyListeners();
       return ComposeResult.futureDate;
     }
-    await entries.save(MorciEntry(
-      date: _date,
-      loggedAt: draftDateTime,
-      mood: _mood,
-      note: _note.trim().isEmpty ? null : _note.trim(),
-      logs: [
-        for (final entry in _logs.entries)
-          TrackerLog(trackerId: entry.key, value: entry.value),
-      ],
-    ));
+    await entries.save(
+      MorciEntry(
+        date: _date,
+        loggedAt: draftDateTime,
+        mood: _mood,
+        note: _note.trim().isEmpty ? null : _note.trim(),
+        logs: [
+          for (final entry in _logs.entries)
+            TrackerLog(trackerId: entry.key, value: entry.value),
+        ],
+      ),
+    );
     _mood = null;
     _note = '';
     _logs.clear();
@@ -227,6 +243,5 @@ class EntryComposer extends ChangeNotifier {
     notifyListeners();
   }
 
-  Tracker? _trackerOf(int id) =>
-      _trackers.where((t) => t.id == id).firstOrNull;
+  Tracker? _trackerOf(int id) => _trackers.where((t) => t.id == id).firstOrNull;
 }

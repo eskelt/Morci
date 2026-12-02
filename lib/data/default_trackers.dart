@@ -1,66 +1,68 @@
 import 'models/tracker.dart';
+import 'tracker_colors.dart';
 
-/// Trackers con ejemplos razonables en el primer arranque; todos editables.
-List<Tracker> defaultTrackers() => <Tracker>[
-      const Tracker(
-        name: 'Caca',
-        emoji: '💩',
-        color: 0xFFA5715A,
-        type: TrackerType.yesNo,
-        group: 'Salud',
-      ),
-      const Tracker(
-        name: 'Agua',
-        emoji: '💧',
-        color: 0xFF7B83B5,
-        type: TrackerType.counter,
-        group: 'Salud',
-        unit: 'vasos',
-      ),
-      const Tracker(
-        name: 'Sueño',
-        emoji: '😴',
-        color: 0xFFA79AC7,
-        type: TrackerType.duration,
-        group: 'Salud',
-        unit: 'h',
-      ),
-      const Tracker(
-        name: 'Energía',
-        emoji: '⚡',
-        color: 0xFFA8C3A0,
-        type: TrackerType.scale,
-        group: 'Salud',
-      ),
-      const Tracker(
-        name: 'Caminar',
-        emoji: '🚶',
-        color: 0xFF8FA68A,
-        type: TrackerType.duration,
-        group: 'Ocio',
-        unit: 'h',
-      ),
-      const Tracker(
-        name: 'Leer',
-        emoji: '📚',
-        color: 0xFFF2A98F,
-        type: TrackerType.duration,
-        group: 'Ocio',
-        unit: 'h',
-      ),
-      const Tracker(
-        name: 'Domino',
-        emoji: '🎲',
-        color: 0xFFA79AC7,
-        type: TrackerType.counter,
-        group: 'Ocio',
-        unit: 'partidas',
-      ),
-      const Tracker(
-        name: 'Ordenar',
-        emoji: '🧺',
-        color: 0xFF8FA68A,
-        type: TrackerType.yesNo,
-        group: 'Casa',
-      ),
-    ];
+/// Categorías de ejemplo del primer arranque, en su orden.
+const List<String> defaultCategoryNames = <String>['Salud', 'Ocio'];
+
+/// Trackers de ejemplo del primer arranque; todos editables. Cada uno va con
+/// el nombre de su categoría de [defaultCategoryNames].
+List<(String, Tracker)> defaultTrackers() => <(String, Tracker)>[
+  (
+    'Salud',
+    Tracker(
+      name: 'Sueño',
+      emoji: '😴',
+      color: trackerColors[7],
+      type: TrackerType.options,
+      options: const [
+        ['Bien', 'Regular', 'Mal'],
+        ['Temprano', 'Tarde'],
+      ],
+    ),
+  ),
+  (
+    'Salud',
+    Tracker(
+      name: 'Energía',
+      emoji: '⚡',
+      color: trackerColors[2],
+      type: TrackerType.scale,
+    ),
+  ),
+  (
+    'Salud',
+    Tracker(
+      name: 'Caca',
+      emoji: '💩',
+      color: trackerColors[9],
+      type: TrackerType.yesNo,
+    ),
+  ),
+  (
+    'Salud',
+    Tracker(
+      name: 'Gimnasio',
+      emoji: '🏋️',
+      color: trackerColors[0],
+      type: TrackerType.yesNo,
+    ),
+  ),
+  (
+    'Salud',
+    Tracker(
+      name: 'Caminar',
+      emoji: '🚶',
+      color: trackerColors[4],
+      type: TrackerType.yesNo,
+    ),
+  ),
+  (
+    'Ocio',
+    Tracker(
+      name: 'Leer',
+      emoji: '📚',
+      color: trackerColors[6],
+      type: TrackerType.yesNo,
+    ),
+  ),
+];
