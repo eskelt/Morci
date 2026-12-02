@@ -31,7 +31,13 @@ Repo: https://github.com/eskelt/Morci (public)
   choice per group, groups combine, and a group may stay unpicked. Example,
   Sueño: {Bien, Regular, Mal} + {Temprano, Tarde} -> "Bien" + "Temprano" is
   valid, "Bien" + "Regular" is not, "Bien" alone is valid.
-- "Not recorded" is different from "no" and from zero.
+- Yes/no is a toggle (phase 3): tapping the row marks it done and highlights
+  it, tapping again unmarks it. There is no separate "no": not done and not
+  recorded are the same. Old "no" values (0) read as not done.
+- Any tracker value can be cleared back to "not recorded": tapping the chosen
+  value again clears it (scale, quick values, options), and counter and
+  duration have a clear button. For counter, duration, scale and options
+  "not recorded" is still different from zero.
 - A tracker has name, emoji, color and category. Create, edit, reorder,
   archive, unarchive. No delete.
 - The type of a tracker cannot change once created; to change it, create a new
@@ -71,12 +77,26 @@ Repo: https://github.com/eskelt/Morci (public)
   defaults. Entries and moods are kept. From then on, migrations are never
   destructive.
 
-### Calendar
-- Monthly view, cells colored by average mood of the day.
-- Filter chips: select trackers; matching days show their emojis, others are
-  dimmed. A day matches if ANY selected filter applies.
-- Year in pixels view, colored by mood or by a chosen tracker.
-- Tap a day to see and edit its entries.
+### Calendar (phase 3)
+- A Mes / Año switch at the top. Weeks start on Monday.
+- Month view: arrows and swipe change month; future days are disabled. Each
+  day cell shows the face and color of the average mood of the day (mean of
+  its entries that have a mood, rounded). Days without mood stay neutral.
+- Filter chips (active trackers only; archived ones are not offered): a day
+  matches if ANY selected tracker applies on any of its entries; matching
+  days show the emojis of the matching trackers, others are dimmed. Filters
+  start empty each time.
+- A tracker applies on a day when: yes/no is done; counter > 0; scale,
+  duration or options have any value.
+- Year in pixels: rows are months, columns are days 1..31, arrows change
+  year. Colored by mood (average) or by a chosen tracker: the tracker's color
+  where it applies (more intense for higher counter/scale/duration values),
+  with its emoji in the legend (a pixel is too small for an emoji).
+- Archived trackers still count in the history.
+- Tap a day: a sheet lists its entries (time, face, trackers, note). Each
+  entry can be edited (mood, trackers, note, time) and deleted. "Añadir
+  entrada a este día" opens the entry screen with that date. Editing reuses
+  the entry screen in edit mode.
 
 ### Stats (paid features in other apps)
 - Mood trend: week, month, year.
