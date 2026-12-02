@@ -4,10 +4,10 @@ import '../../theme/motion.dart';
 import '../calendar/calendar_screen.dart';
 import '../entries/entry_screen.dart';
 import '../settings/settings_screen.dart';
+import '../stats/stats_screen.dart';
 
 /// Navegación del spec: Hoy, Calendario, Stats, Ajustes.
-/// Hoy registra y Calendario muestra el historial; Stats llega en la fase 4 y por
-/// ahora muestra el hueco reservado, en español.
+/// Hoy registra, Calendario muestra el historial y Stats lo resume.
 class MorciShell extends StatefulWidget {
   const MorciShell({super.key});
 
@@ -21,10 +21,7 @@ class _MorciShellState extends State<MorciShell> {
   static const List<Widget> _pages = <Widget>[
     EntryScreen(),
     CalendarScreen(),
-    _PlaceholderPage(
-      emoji: '📊',
-      body: 'Tendencia del mood, rachas por tracker y "qué acompaña a un buen día".',
-    ),
+    StatsScreen(),
     SettingsScreen(),
   ];
 
@@ -37,42 +34,23 @@ class _MorciShellState extends State<MorciShell> {
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),
         destinations: const [
-          NavigationDestination(icon: Icon(Icons.wb_sunny_outlined), label: 'Hoy'),
-          NavigationDestination(icon: Icon(Icons.calendar_month_outlined), label: 'Calendario'),
-          NavigationDestination(icon: Icon(Icons.insights_outlined), label: 'Stats'),
-          NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ajustes'),
+          NavigationDestination(
+            icon: Icon(Icons.wb_sunny_outlined),
+            label: 'Hoy',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.calendar_month_outlined),
+            label: 'Calendario',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.insights_outlined),
+            label: 'Stats',
+          ),
+          NavigationDestination(
+            icon: Icon(Icons.settings_outlined),
+            label: 'Ajustes',
+          ),
         ],
-      ),
-    );
-  }
-}
-
-class _PlaceholderPage extends StatelessWidget {
-  const _PlaceholderPage({
-    required this.emoji,
-    required this.body,
-  });
-
-  final String emoji;
-  final String body;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(emoji, style: TextStyle(fontSize: 48)),
-            const SizedBox(height: 16),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: Theme.of(context).textTheme.bodyLarge,
-            ),
-          ],
-        ),
       ),
     );
   }

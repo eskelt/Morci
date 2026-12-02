@@ -32,6 +32,30 @@ void main() {
     await composer.load();
   });
 
+  test('el progreso de la meta cuenta los días de la semana en curso', () async {
+    final gym = byName('Gimnasio');
+    await trackers.save(
+      gym.copyWith(goal: () => const TrackerGoal(2, GoalPeriod.week)),
+    );
+    // Lunes 28 (esta semana) y domingo 27 (la anterior).
+    for (final day in [28, 27]) {
+      await entries.save(
+        MorciEntry(
+          date: DateTime(2026, 12, day),
+          loggedAt: DateTime(2026, 12, day, 9),
+          logs: [TrackerLog(trackerId: gym.id!, value: 1)],
+        ),
+      );
+    }
+    await composer.load();
+    expect(composer.goalProgress(gym.id!), 1);
+    expect(composer.goalProgress(byName('Leer').id!), isNull);
+
+    composer.toggleDone(byName('Gimnasio'));
+    await composer.save();
+    expect(composer.goalProgress(gym.id!), 2);
+  });
+
   test('load siembra los ejemplos y los carga en su orden', () async {
     final active = composer.activeTrackers;
     expect(active.length, 8, reason: '6 ejemplos y 2 de prueba');

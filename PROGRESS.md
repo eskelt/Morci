@@ -277,3 +277,27 @@ Nuevos: `day_summary_test` (media, agregación por tipo, filtros, intensidad,
 rejilla), `calendar_screen_test` (caras, navegación, filtros, futuros, hoja
 del día, editar, borrar, añadir, año por mood y por tracker), composer en
 modo edición y desmarcar en Hoy.
+
+## Fase 4 — stats y metas · 🔍 en revisión
+
+Rama: `feat/phase-4`.
+
+### Hecho
+- **Metas** (`TrackerGoal`, `GoalPeriod`): una por tracker, N veces por
+  semana o al mes, en el editor («Meta (opcional)», vacío = sin meta).
+  Migración v4 no destructiva (`goal_count`, `goal_period`), con test.
+- **Lógica de stats** (`lib/features/stats/stats_logic.dart`, pura):
+  periodos, tendencia (diaria o semanal en Año, con huecos), media,
+  frecuencia, días de la semana, racha en días, progreso y racha de metas,
+  «qué acompaña a un buen día».
+- **Stats** (`stats_screen.dart`, `mood_trend_chart.dart`,
+  `tracker_stats_screen.dart`): Semana / Mes / Año, gráfica propia, metas con
+  barra, lista con/sin y aviso de coincidencias, ficha por tracker.
+- **Hoy**: bajo cada tracker con meta, «2 de 3 esta semana» o el aviso
+  amable de meta cumplida.
+- **Calendario**: el año en píxeles va con meses en columnas y días en filas,
+  para que ocupe el alto de la pantalla.
+
+### Tests (177, todos en verde)
+Nuevos: `stats_logic_test`, `stats_screen_test`, migración v3 → v4, meta en
+el repositorio, en el editor y en el composer.

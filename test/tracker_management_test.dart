@@ -149,6 +149,38 @@ void main() {
     expect(find.textContaining('Archivados'), findsNothing);
   });
 
+  testWidgets('poner, validar y quitar una meta', (tester) async {
+    await open(tester);
+    await tester.tap(find.text('Gimnasio'));
+    await tester.pumpAndSettle();
+    await type(tester, 'goal-count', '9');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(find.text('La meta va de 1 a 7 días.'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 4));
+
+    await type(tester, 'goal-count', '3');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((await named('Gimnasio')).goal, const TrackerGoal(3, GoalPeriod.week));
+
+    await tester.tap(find.text('Gimnasio'));
+    await tester.pumpAndSettle();
+    await shown(tester, 'goal-period');
+    await tester.tap(find.text('al mes'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((await named('Gimnasio')).goal, const TrackerGoal(3, GoalPeriod.month));
+
+    await tester.tap(find.text('Gimnasio'));
+    await tester.pumpAndSettle();
+    await type(tester, 'goal-count', '');
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect((await named('Gimnasio')).goal, isNull);
+  });
+
   testWidgets('elegir emoji buscando en español', (tester) async {
     await open(tester);
     await tester.tap(find.text('Leer'));

@@ -27,6 +27,10 @@ class _TrackerEditorScreenState extends State<TrackerEditorScreen> {
   late final TextEditingController _unit = TextEditingController(
     text: widget.tracker?.unit ?? '',
   );
+  late final TextEditingController _goalCount = TextEditingController(
+    text: widget.tracker?.goal?.count.toString() ?? '',
+  );
+  late GoalPeriod _goalPeriod = widget.tracker?.goal?.period ?? GoalPeriod.week;
   late String _emoji = widget.tracker?.emoji ?? '✨';
   late int _color = widget.tracker?.color ?? trackerColors.first;
   late TrackerType _type = widget.tracker?.type ?? TrackerType.yesNo;
@@ -62,6 +66,7 @@ class _TrackerEditorScreenState extends State<TrackerEditorScreen> {
   void dispose() {
     _name.dispose();
     _unit.dispose();
+    _goalCount.dispose();
     for (final group in _options) {
       for (final c in group) {
         c.dispose();
@@ -81,6 +86,14 @@ class _TrackerEditorScreenState extends State<TrackerEditorScreen> {
   /// Mensaje de lo que falta, o `null` si se puede guardar.
   String? _problem() {
     if (_name.text.trim().isEmpty) return 'Ponle un nombre.';
+    final goal = _goalCount.text.trim();
+    if (goal.isNotEmpty) {
+      final n = int.tryParse(goal);
+      final max = _goalPeriod == GoalPeriod.week ? 7 : 31;
+      if (n == null || n < 1 || n > max) {
+        return 'La meta va de 1 a $max días.';
+      }
+    }
     if (_type == TrackerType.options) {
       final options = _cleanOptions;
       if (options.isEmpty || options.any((g) => g.length < 2)) {
@@ -109,6 +122,10 @@ class _TrackerEditorScreenState extends State<TrackerEditorScreen> {
         categoryId: () => _categoryId,
         unit: hasUnit ? _unit.text.trim() : '',
         options: _type == TrackerType.options ? _cleanOptions : const [],
+        goal: () {
+          final n = int.tryParse(_goalCount.text.trim());
+          return n == null ? null : TrackerGoal(n, _goalPeriod);
+        },
       ),
     );
     if (mounted) Navigator.pop(context);
@@ -279,6 +296,50 @@ class _TrackerEditorScreenState extends State<TrackerEditorScreen> {
             for (var g = 0; g < maxOptionGroups; g++)
               if (g == 0 || _options[g - 1].isNotEmpty) _optionGroup(g),
           ],
+          const SizedBox(height: 20),
+          Text('Meta (opcional)', style: theme.textTheme.titleSmall),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              SizedBox(
+                width: 72,
+                child: TextField(
+                  key: const ValueKey('goal-count'),
+                  controller: _goalCount,
+                  keyboardType: TextInputType.number,
+                  textAlign: TextAlign.center,
+                  decoration: const InputDecoration(hintText: '—'),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text('veces'),
+              const SizedBox(width: 12),
+              Expanded(
+                child: SegmentedButton<GoalPeriod>(
+                  key: const ValueKey('goal-period'),
+                  showSelectedIcon: false,
+                  segments: const [
+                    ButtonSegment(
+                      value: GoalPeriod.week,
+                      label: Text('por semana'),
+                    ),
+                    ButtonSegment(
+                      value: GoalPeriod.month,
+                      label: Text('al mes'),
+                    ),
+                  ],
+                  selected: {_goalPeriod},
+                  onSelectionChanged:
+                      (s) => setState(() => _goalPeriod = s.first),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Cuenta los días en que lo registras. Vacío, sin meta.',
+            style: theme.textTheme.bodySmall,
+          ),
           if (tracker != null) ...[
             const SizedBox(height: 28),
             OutlinedButton.icon(

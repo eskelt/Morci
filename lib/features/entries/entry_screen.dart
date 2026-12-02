@@ -8,6 +8,7 @@ import '../../theme/morci_theme.dart';
 import '../../theme/motion.dart';
 import '../../theme/palette.dart';
 import '../../theme/toast.dart';
+import '../stats/stats_logic.dart';
 import '../trackers/tracker_management_screen.dart';
 import 'entry_composer.dart';
 import 'mood_faces.dart';
@@ -390,6 +391,15 @@ class TrackerRow extends StatelessWidget {
                                   : MorciPalette.ink(scheme),
                         ),
                       ),
+                      if (tracker.goal case final goal?)
+                        if (composer.goalProgress(id) case final done?)
+                          Text(
+                            goalProgressLabel(goal, done),
+                            key: ValueKey('goal-$id'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: MorciPalette.muted(scheme),
+                            ),
+                          ),
                     ],
                   ),
                 ),
