@@ -34,7 +34,8 @@ class _MorciShellState extends State<MorciShell> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      body: MorciMotion.swap(_index, _pages),
+      // SafeArea: la barra de estado de Android no tapa la cabecera.
+      body: SafeArea(bottom: false, child: MorciMotion.swap(_index, _pages)),
       bottomNavigationBar: NavigationBar(
         selectedIndex: _index,
         onDestinationSelected: (i) => setState(() => _index = i),

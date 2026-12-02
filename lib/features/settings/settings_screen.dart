@@ -68,11 +68,14 @@ class _SettingsScreenState extends State<SettingsScreen> {
                 children: [
                   Text('Tema', style: theme.textTheme.titleMedium),
                   const SizedBox(height: 8),
+                  // Sin marca de seleccionado y en una sola línea: en pantallas
+                  // estrechas el check empujaba el texto a una segunda línea.
                   SegmentedButton<ThemeMode>(
+                    showSelectedIcon: false,
                     segments: const [
-                      ButtonSegment(value: ThemeMode.system, label: Text('Sistema')),
-                      ButtonSegment(value: ThemeMode.light, label: Text('Tarde')),
-                      ButtonSegment(value: ThemeMode.dark, label: Text('Noche')),
+                      ButtonSegment(value: ThemeMode.system, label: _OneLine('Sistema')),
+                      ButtonSegment(value: ThemeMode.light, label: _OneLine('Tarde')),
+                      ButtonSegment(value: ThemeMode.dark, label: _OneLine('Noche')),
                     ],
                     selected: {settings.themeMode},
                     onSelectionChanged: (selection) =>
@@ -151,4 +154,17 @@ class _SettingsScreenState extends State<SettingsScreen> {
       ),
     );
   }
+}
+
+/// Rótulo que nunca salta de línea: si no cabe, se encoge.
+class _OneLine extends StatelessWidget {
+  const _OneLine(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Text(text, maxLines: 1, softWrap: false),
+      );
 }

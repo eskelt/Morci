@@ -56,7 +56,8 @@ Repo: https://github.com/eskelt/Morci (public)
   secondary #8FA68A, text #3E322C.
 - Dark theme "Noche": background #1E1B2E, surface #2A2640, primary #B8A1E3,
   secondary #F2B5A7, text #EDE6F2.
-- Mood colors 1..5: #7B83B5, #A79AC7, #D8C3A0, #A8C3A0, #F2A98F.
+- Mood colors 1..5 (pastel red to green): #E8908A, #F4B9A3, #F3D98B, #C3DD9E,
+  #8DC99B.
 - Five original mood faces drawn with CustomPainter. Each expression is
   recognisable without color.
 - Home header: a small animated scene (window, plant, steaming mug) that changes

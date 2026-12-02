@@ -35,13 +35,14 @@ class MorciColors {
   /// expone ya ajustado: el valor pasa el umbral.
   static final nocheSecondary = nocheSecondaryFill;
 
-  /// Colores de mood 1..5.
+  /// Colores de mood 1..5, pastel: rojo, rojo claro, amarillo, verde claro,
+  /// verde.
   static const moodColors = <Color>[
-    Color(0xFF7B83B5),
-    Color(0xFFA79AC7),
-    Color(0xFFD8C3A0),
-    Color(0xFFA8C3A0),
-    Color(0xFFF2A98F),
+    Color(0xFFE8908A),
+    Color(0xFFF4B9A3),
+    Color(0xFFF3D98B),
+    Color(0xFFC3DD9E),
+    Color(0xFF8DC99B),
   ];
 
   /// Índice seguro: fuera de 1..5 se queda en el extremo más cercano.
@@ -157,7 +158,7 @@ class MorciTheme {
         color: surface,
         elevation: 1.5,
         shadowColor: shadow,
-        margin: const EdgeInsets.symmetric(horizontal: 12),
+        margin: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(radius)),
       ),
       appBarTheme: AppBarTheme(
