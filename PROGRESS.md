@@ -153,3 +153,18 @@ borrar, día futuro rechazado, y «Guardar»). `flutter analyze` sin avisos;
 - Fase 3: calendario, filtros, año en píxeles · Fase 4: stats y metas · Fase 5:
   recordatorios y bloqueo · Fase 6: exportar/importar, backup, fotos, notas de
   voz · Fase 7: pulido visual y escena de la cabecera.
+
+## Arreglos tras instalar la fase 1
+
+Rama: `fix/phase-1-bugs`.
+- La barra de estado de Android tapaba la parte de arriba: el cuerpo del shell
+  va dentro de `SafeArea(bottom: false)`.
+- El chequeo de actualización al abrir la app ya no espera las 6 h (`force`);
+  al volver de `resumed` sigue limitado a una vez cada 6 h.
+- Caras: la boca estaba invertida (el 1 sonreía y el 5 estaba triste). Ahora
+  1 lleva cejas tristes y boca ∩, 5 ojos «^» y sonrisa abierta. Se rellenan
+  siempre con su color (30 % sin elegir, pleno elegida, con trazo oscuro).
+  Colores de mood nuevos, pastel de rojo a verde: #E8908A, #F4B9A3, #F3D98B,
+  #C3DD9E, #8DC99B (SPEC actualizado).
+- Ajustes: las cards tienen 6 px de margen vertical (`cardTheme`), y los
+  botones de tema no muestran el check y no saltan de línea.

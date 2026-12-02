@@ -112,13 +112,27 @@ void main() {
     }
   });
 
-  test('la boca cambia de curva: 1 y 2 caen, 3 plana, 4 y 5 suben', () {
-    final flat = mouthMidY(3);
-    expect(mouthMidY(1), greaterThan(flat + 3), reason: '1: gesto de desagrado');
-    expect(mouthMidY(2), greaterThan(flat + 1), reason: '2: algo de desagrado');
-    expect(mouthMidY(2), lessThan(mouthMidY(1)), reason: '2 es menos duro que 1');
-    expect(mouthMidY(4), lessThan(flat - 2), reason: '4: sonrisa');
-    expect(mouthMidY(5), lessThan(mouthMidY(4)), reason: '5 sonríe más que 4');
+  // El centro de la boca respecto a sus extremos: más arriba es un gesto
+  // triste (∩), más abajo una sonrisa (∪). En el canvas la y crece hacia abajo.
+  test('la boca cambia de curva: 1 y 2 tristes, 3 plana, 4 y 5 sonríen', () {
+    double bend(int level) {
+      final metric = moodFaceParts(level, _box).mouth.computeMetrics().first;
+      final end = metric.getTangentForOffset(0)!.position.dy;
+      // El punto de la boca más alejado de la altura de los extremos, con
+      // signo: sirve también para la sonrisa abierta (contorno cerrado).
+      var most = 0.0;
+      for (var i = 0; i <= 100; i++) {
+        final y = metric.getTangentForOffset(metric.length * i / 100)!.position.dy;
+        if ((y - end).abs() > most.abs()) most = y - end;
+      }
+      return most;
+    }
+    expect(bend(3).abs(), lessThan(0.5), reason: '3: boca recta');
+    expect(bend(1), lessThan(-3), reason: '1: centro arriba, gesto triste');
+    expect(bend(2), lessThan(-1), reason: '2: algo triste');
+    expect(bend(2), greaterThan(bend(1)), reason: '2 es menos duro que 1');
+    expect(bend(4), greaterThan(2), reason: '4: centro abajo, sonrisa');
+    expect(bend(5), greaterThan(bend(4)), reason: '5 sonríe más que 4');
   });
 
   test('la boca está bajo los ojos y nada se sale de la cara', () {
@@ -154,11 +168,11 @@ void main() {
 
   test('las caras se llaman en español y llevan su color de mood', () {
     expect(Mood.levels.map(Mood.label), ['Mal', 'Bajo', 'Normal', 'Bien', 'Genial']);
-    expect(Mood.color(1), const Color(0xFF7B83B5));
-    expect(Mood.color(2), const Color(0xFFA79AC7));
-    expect(Mood.color(3), const Color(0xFFD8C3A0));
-    expect(Mood.color(4), const Color(0xFFA8C3A0));
-    expect(Mood.color(5), const Color(0xFFF2A98F));
+    expect(Mood.color(1), const Color(0xFFE8908A));
+    expect(Mood.color(2), const Color(0xFFF4B9A3));
+    expect(Mood.color(3), const Color(0xFFF3D98B));
+    expect(Mood.color(4), const Color(0xFFC3DD9E));
+    expect(Mood.color(5), const Color(0xFF8DC99B));
     expect(Mood.isValid(0), isFalse);
     expect(Mood.isValid(6), isFalse);
     expect(Mood.isValid(3), isTrue);

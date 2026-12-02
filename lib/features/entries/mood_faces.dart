@@ -19,45 +19,42 @@ MoodFaceParts moodFaceParts(int level, Size size) {
     ..addOval(Rect.fromLTWH(cx - r, cy - r, 2 * r, 2 * r));
 
   // Ojos por encima del centro, con sitio libre para la boca debajo.
-  final eyeY = cy - r * 0.35;
-  final eyeDX = r * 0.42;
+  final eyeY = cy - r * 0.28;
+  final eyeDX = r * 0.40;
   final eyes = Path();
-  if (level == 5) {
-    // ojos felices, dos arcos "^"
-    for (final dx in [-eyeDX, eyeDX]) {
-      final x = cx + dx;
-      eyes.moveTo(x - r * 0.16, eyeY + r * 0.08);
-      eyes.quadraticBezierTo(x, eyeY - r * 0.18, x + r * 0.16, eyeY + r * 0.08);
+  for (final dx in [-eyeDX, eyeDX]) {
+    final x = cx + dx;
+    // `out` apunta hacia el borde de la cara: -1 a la izquierda, 1 a la derecha.
+    final out = dx < 0 ? -1.0 : 1.0;
+    if (level == 5) {
+      // ojos felices, arcos "^"
+      eyes.moveTo(x - r * 0.17, eyeY + r * 0.07);
+      eyes.quadraticBezierTo(x, eyeY - r * 0.20, x + r * 0.17, eyeY + r * 0.07);
+    } else {
+      final er = r * 0.09;
+      eyes.addOval(Rect.fromCircle(center: Offset(x, eyeY), radius: er));
     }
-  } else {
-    final er = level == 1 ? r * 0.13 : level == 2 ? r * 0.11 : r * 0.10;
-    for (final dx in [-eyeDX, eyeDX]) {
-      eyes.addOval(Rect.fromLTWH(cx + dx - er, eyeY - er, 2 * er, 2 * er));
-      if (level == 1) {
-        // párpados caídos, hacia afuera
-        final sign = dx < 0 ? -1 : 1;
-        eyes.moveTo(cx + dx - er, eyeY - er * 0.6);
-        eyes.lineTo(cx + dx + sign * er * 2.2, eyeY - er * 2.4);
-      }
+    if (level == 1) {
+      // cejas tristes: el extremo interior sube
+      eyes.moveTo(x + out * r * 0.20, eyeY - r * 0.22);
+      eyes.lineTo(x - out * r * 0.14, eyeY - r * 0.40);
     }
   }
 
-  // Boca. `drop` positivo va hacia abajo (coordenadas de canvas): eso es
-  // un gesto de desagrado; negativo, sonrisa.
-  final mouthY = cy + r * 0.42;
-  final halfW = r * (level == 5 ? 0.60 : level == 4 ? 0.48 : level == 3 ? 0.42 : 0.40);
-  final drop = r * (level == 1
-      ? 0.30
-      : level == 2
-          ? 0.14
-          : level == 3
-              ? 0
-              : level == 4
-                  ? -0.16
-                  : -0.34);
+  // Boca. `bend` > 0 baja el centro (sonrisa, ∪); < 0 lo sube (tristeza, ∩).
+  // La boca triste baja un poco para no acercarse a los ojos.
+  const bends = [-0.44, -0.22, 0.0, 0.30, 0.52];
+  const widths = [0.40, 0.32, 0.36, 0.46, 0.56];
+  final bend = r * bends[level - 1];
+  final halfW = r * widths[level - 1];
+  final mouthY = cy + r * (bend < 0 ? 0.52 : 0.30);
   final mouth = Path()
     ..moveTo(cx - halfW, mouthY)
-    ..quadraticBezierTo(cx, mouthY + drop, cx + halfW, mouthY);
+    ..quadraticBezierTo(cx, mouthY + bend, cx + halfW, mouthY);
+  if (level == 5) {
+    // sonrisa abierta: se cierra con la línea de arriba
+    mouth.close();
+  }
 
   return (head: head, eyes: eyes, mouth: mouth);
 }
@@ -125,8 +122,9 @@ class MoodFace extends StatelessWidget {
     final scheme = Theme.of(context).colorScheme;
     final painter = MoodFacePainter(
       level: level,
-      color: scheme.onSurface,
-      fillColor: selected ? MorciColors.moodColor(level).withValues(alpha: 0.55) : null,
+      // Elegida: relleno pleno y trazo oscuro, legible en Tarde y en Noche.
+      color: selected ? MorciColors.tardeText : scheme.onSurface,
+      fillColor: MorciColors.moodColor(level).withValues(alpha: selected ? 1.0 : 0.30),
       strokeWidth: strokeWidth,
     );
     final face = AnimatedScale(
